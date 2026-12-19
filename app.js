@@ -6,11 +6,11 @@ import {
   getFirestore, doc, collection, addDoc, setDoc, getDoc, onSnapshot, query, where, orderBy,
   runTransaction, serverTimestamp, deleteDoc,
 } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
-import { firebaseConfig } from "./firebase-config.js?v=7";
-import * as G from "./game.js?v=7";
-import { sounds, toggleMute, isMuted, unlock } from "./sounds.js?v=7";
-import { NATIONS, nation, shipInfo } from "./nations.js?v=7";
-import { shipSVG } from "./ships.js?v=7";
+import { firebaseConfig } from "./firebase-config.js?v=8";
+import * as G from "./game.js?v=8";
+import { sounds, toggleMute, isMuted, unlock } from "./sounds.js?v=8";
+import { NATIONS, nation, shipInfo } from "./nations.js?v=8";
+import { shipSVG } from "./ships.js?v=8";
 
 const $ = (id) => document.getElementById(id);
 const show = (screen) => document.querySelectorAll(".screen").forEach((s) => (s.hidden = s.id !== screen));
@@ -73,13 +73,14 @@ let unsubList = null;
 const GUEST = { uid: "moi", displayName: "Toi", photoURL: "", guest: true };
 let autoOpen = true; // à l'ouverture : on file directement sur la grille ennemie
 onAuthStateChanged(auth, (user) => {
-  const wasGuestInSolo = me?.guest && solo;
+  const wasGuestInSolo = me?.guest && solo && user;
+  if (wasGuestInSolo) saveSolo(); // sauvegarde sous l'identité invitée avant de changer de compte
   me = user || GUEST;
   const guest = !user;
   $("btn-logout").hidden = guest;
   $("menu-new").hidden = guest;
   $("menu-login").hidden = !guest;
-  $("games-sec").hidden = guest;
+  $("games-sec").hidden = false;
   $("login-card").hidden = !guest;
   $("online-card").hidden = guest;
   $("me-photo").hidden = $("menu-photo").hidden = !user?.photoURL;
@@ -89,7 +90,8 @@ onAuthStateChanged(auth, (user) => {
   if (guest) {
     unsubList?.(); unsubList = null;
     if (new URLSearchParams(location.search).get("partie")) { toast("Connecte-toi avec Google pour rejoindre cette partie.", 5000); show("screen-lobby"); return; }
-    if (!gameId) quickSolo();
+    if (!gameId) { const saved = loadSolo(); saved ? resumeSolo(saved) : quickSolo(); }
+    renderGameList();
     return;
   }
   if (wasGuestInSolo) leaveGame();
@@ -111,7 +113,7 @@ fillNationSelect($("cpu-nation"), cpuNation);
 $("nation-select").onchange = (e) => {
   myNation = e.target.value; localStorage.setItem("tc-nation", myNation);
   if (solo && myNation === cpuNation) { solo.cpuNation = NATIONS.find((n) => n.id !== myNation && n.id === "ru")?.id || (myNation === "us" ? "ru" : "us"); }
-  sounds.place(); if (game) onGame({ ...game });
+  sounds.place(); if (game) { onGame({ ...game }); if (solo) saveSolo(); }
 };
 $("cpu-nation").onchange = (e) => { cpuNation = e.target.value; localStorage.setItem("tc-cpu-nation", cpuNation); };
 /** Nation d'un joueur de la partie en cours. */
@@ -122,37 +124,64 @@ function nationOf(uid) {
 }
 
 // ---------- Accueil ----------
+let onlineGames = [];
 function watchMyGames() {
   unsubList?.();
-  unsubList = onSnapshot(query(collection(db, "games"), where("players", "array-contains", me.uid)), (snap) => {
-    const games = snap.docs.map((d) => ({ id: d.id, ...d.data() }))
+  unsubList = onSnapshot(query(collection(db, "games"), where("players", "array-contains", me.uid)), async (snap) => {
+    onlineGames = snap.docs.map((d) => ({ id: d.id, ...d.data() }))
       .sort((a, b) => (b.updatedAt?.toMillis?.() ?? 0) - (a.updatedAt?.toMillis?.() ?? 0));
     if (autoOpen) {
       autoOpen = false;
-      const active = games.find((g) => g.status === "playing" && g.turn === me.uid) || games.find((g) => g.status !== "finished");
-      if (active) openGame(active.id); else if (!gameId) quickSolo();
-    }
-    $("menu-dot").hidden = !games.some((g) => g.id !== gameId && g.status === "playing" && g.turn === me.uid);
-    const ul = $("game-list"); ul.innerHTML = "";
-    if (!games.length) { ul.innerHTML = '<li class="muted">Aucune partie pour l\'instant.</li>'; return; }
-    for (const g of games) {
-      const opp = g.players.find((p) => p !== me.uid);
-      const li = document.createElement("li");
-      const info = document.createElement("span");
-      info.textContent = `${opp ? "vs " + firstName(g.names?.[opp]) : "En attente d'adversaire"} — ${statusLabel(g)}`;
-      const open = document.createElement("button");
-      open.className = "btn"; open.textContent = "Ouvrir";
-      open.onclick = () => { setMenu(false); openGame(g.id); };
-      li.append(info, open);
-      if (g.players[0] === me.uid && g.status !== "playing") {
-        const del = document.createElement("button");
-        del.className = "link-btn"; del.textContent = "Supprimer";
-        del.onclick = () => deleteDoc(doc(db, "games", g.id));
-        li.append(del);
+      await syncSoloFromCloud();
+      const myTurn = onlineGames.find((g) => g.status === "playing" && g.turn === me.uid);
+      const saved = loadSolo();
+      const other = onlineGames.find((g) => g.status !== "finished");
+      if (!gameId) {
+        if (myTurn) openGame(myTurn.id);
+        else if (saved) resumeSolo(saved);
+        else if (other) openGame(other.id);
+        else quickSolo();
       }
-      ul.append(li);
     }
+    $("menu-dot").hidden = !onlineGames.some((g) => g.id !== gameId && g.status === "playing" && g.turn === me.uid);
+    renderGameList();
   });
+}
+
+function renderGameList() {
+  const ul = $("game-list"); ul.innerHTML = "";
+  const saved = loadSolo();
+  if (saved) {
+    const li = document.createElement("li");
+    const info = document.createElement("span");
+    const n = saved.shots.filter((s) => s.by !== "cpu").length;
+    info.textContent = `🤖 vs ${saved.game.names?.cpu || "L'ordi"} — ${saved.game.status === "placing" ? "placement" : `en cours (${n} tirs)`}`;
+    const open = document.createElement("button");
+    open.className = "btn"; open.textContent = gameId === "solo" ? "En cours" : "Reprendre";
+    open.disabled = gameId === "solo";
+    open.onclick = () => { setMenu(false); resumeSolo(loadSolo()); };
+    li.append(info, open);
+    ul.append(li);
+  }
+  if (me?.guest) { if (!saved) ul.innerHTML = '<li class="muted">Aucune partie en cours.</li>'; return; }
+  if (!onlineGames.length && !saved) { ul.innerHTML = '<li class="muted">Aucune partie pour l\'instant.</li>'; return; }
+  for (const g of onlineGames) {
+    const opp = g.players.find((p) => p !== me.uid);
+    const li = document.createElement("li");
+    const info = document.createElement("span");
+    info.textContent = `${opp ? "vs " + firstName(g.names?.[opp]) : "En attente d'adversaire"} — ${statusLabel(g)}`;
+    const open = document.createElement("button");
+    open.className = "btn"; open.textContent = "Ouvrir";
+    open.onclick = () => { setMenu(false); openGame(g.id); };
+    li.append(info, open);
+    if (g.players[0] === me.uid && g.status !== "playing") {
+      const del = document.createElement("button");
+      del.className = "link-btn"; del.textContent = "Supprimer";
+      del.onclick = () => deleteDoc(doc(db, "games", g.id));
+      li.append(del);
+    }
+    ul.append(li);
+  }
 }
 function statusLabel(g) {
   if (g.status === "waiting") return "invitation envoyée";
@@ -512,6 +541,76 @@ async function fire(x, y) {
   } catch (e) { toast("Tir refusé : " + e.code); }
 }
 
+// ---------- Sauvegarde de la partie contre l'ordi ----------
+// Sur l'appareil (localStorage) et, si je suis connecté, dans mon compte (Firestore) pour la reprendre ailleurs.
+const SOLO_KEY = "tc-solo";
+function soloState() {
+  return {
+    v: 1, savedAt: Date.now(), uid: me.uid,
+    level: solo.level, cpuNation: solo.cpuNation, myNation,
+    game: { players: game.players, names: game.names, status: game.status, ready: game.ready, turn: game.turn, winner: game.winner },
+    shots: shots.filter((s) => s.result != null),
+    myFleet: myFleet ? G.encodeFleet(myFleet) : null,
+    oppFleet: G.encodeFleet(oppFleet),
+  };
+}
+let cloudTimer = null;
+function saveSolo() {
+  if (!solo || !game) return;
+  if (game.status === "finished") { clearSolo(); return; }
+  const st = soloState();
+  try { localStorage.setItem(SOLO_KEY, JSON.stringify(st)); } catch {}
+  if (!me.guest) {
+    clearTimeout(cloudTimer);
+    cloudTimer = setTimeout(() => setDoc(doc(db, "users", me.uid, "solo", "current"), { data: JSON.stringify(st), savedAt: st.savedAt }).catch(() => {}), 800);
+  }
+  renderGameList();
+}
+function clearSolo() {
+  localStorage.removeItem(SOLO_KEY);
+  if (me && !me.guest) deleteDoc(doc(db, "users", me.uid, "solo", "current")).catch(() => {});
+  renderGameList();
+}
+function loadSolo() {
+  try {
+    const st = JSON.parse(localStorage.getItem(SOLO_KEY) || "null");
+    return st && st.v === 1 && st.game.status !== "finished" ? st : null;
+  } catch { return null; }
+}
+/** Récupère la sauvegarde du compte si elle est plus récente que celle de l'appareil. */
+async function syncSoloFromCloud() {
+  try {
+    const d = await getDoc(doc(db, "users", me.uid, "solo", "current"));
+    if (!d.exists()) return;
+    const local = loadSolo();
+    if (!local || d.data().savedAt > local.savedAt) localStorage.setItem(SOLO_KEY, d.data().data);
+  } catch {}
+}
+function resumeSolo(st) {
+  if (!st) return quickSolo();
+  // la partie a pu être commencée en invité ou sur un autre compte : on remplace l'ancien identifiant
+  const old = st.uid, id = (u) => (u === old ? me.uid : u);
+  leaveGame();
+  solo = { level: st.level, cpuNation: st.cpuNation };
+  myNation = st.myNation || myNation;
+  gameId = "solo";
+  history.pushState({}, "", location.pathname);
+  show("screen-game");
+  $("log").innerHTML = "";
+  shots = st.shots.map((s) => ({ ...s, by: id(s.by), target: id(s.target) }));
+  seenResults = new Set(shots.map((s) => s.id)); resolving = new Set(); firstShotsLoad = false;
+  myFleet = st.myFleet ? G.decodeFleet(st.myFleet) : null;
+  oppFleet = G.decodeFleet(st.oppFleet);
+  placing = []; selected = null; lastStatus = lastTurn = null;
+  game = null;
+  const g = st.game;
+  const ready = {}; for (const [k, v] of Object.entries(g.ready || {})) ready[id(k)] = v;
+  const names = {}; for (const [k, v] of Object.entries(g.names || {})) names[id(k)] = k === old ? me.displayName || "Toi" : v;
+  shots.forEach(addLog);
+  soloUpdate({ ...g, players: g.players.map(id), names, ready, turn: id(g.turn), winner: id(g.winner) });
+  toast("Partie reprise ⚓");
+}
+
 // ---------- Mode solo contre l'ordi (tout se passe sur l'appareil, sans réseau) ----------
 let solo = null, cpuTimer = null;
 const CPU_NAMES = { facile: "L'ordi (facile)", normal: "L'ordi", difficile: "L'ordi (difficile)" };
@@ -538,6 +637,7 @@ function startSolo(level) {
 function soloUpdate(patch) {
   const g = { ...(game || {}), ...patch };
   onGame(g);
+  saveSolo();
   if (g.status === "playing" && g.turn === "cpu") {
     clearTimeout(cpuTimer);
     cpuTimer = setTimeout(cpuPlay, (autoFleetOn() && !layerIsOpen() ? 1900 : 1100) + Math.random() * 600);
@@ -559,7 +659,7 @@ function cpuPlay() {
 function soloShot(by, x, y) {
   const target = by === "cpu" ? me.uid : "cpu";
   const fleet = by === "cpu" ? myFleet : oppFleet;
-  const id = "s" + shots.length;
+  const id = "s" + shots.length + "-" + Date.now().toString(36);
   const prior = new Set(shots.filter((s) => s.by === by).map((s) => G.key(s.x, s.y)));
   shots = [...shots, { id, by, target, x, y, result: null, sunk: null }];
   renderAll();

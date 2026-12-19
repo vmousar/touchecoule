@@ -5,6 +5,11 @@ service cloud.firestore {
     function game(id) { return get(/databases/$(database)/documents/games/$(id)).data; }
     function isPlayer(id) { return signedIn() && request.auth.uid in game(id).players; }
 
+    // Sauvegarde personnelle (partie contre l'ordi) : seul le propriétaire y a accès
+    match /users/{uid}/{document=**} {
+      allow read, write: if signedIn() && request.auth.uid == uid;
+    }
+
     match /games/{gameId} {
       // Le document de partie ne contient rien de secret (pas la position des navires)
       allow read: if signedIn();

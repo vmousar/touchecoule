@@ -4,7 +4,7 @@ Bataille navale **à deux joueurs en ligne**, chacun avec **son propre compte Gm
 
 ## Comment on joue
 
-À l'ouverture, une partie rapide **contre l'ordi** démarre : ta flotte est placée au hasard (🎲 pour relancer, ou déplace tes navires à la main), tu valides et tu arrives sur la grille ennemie. Le bouton flottant ⚓ affiche ta flotte en calque, et le menu ☰ contient tes parties, le lien d'invitation et la connexion Google. Le niveau de l'ordi (facile, normal, difficile) se choisit dans 🏠 Accueil. Ça marche sans compte et hors ligne.
+À l'ouverture, une partie rapide **contre l'ordi** démarre : ta flotte est placée au hasard (🎲 pour relancer, ou déplace tes navires à la main), tu valides et tu arrives sur la grille ennemie. Le bouton flottant ⚓ affiche ta flotte en calque, et le menu ☰ contient tes parties, le lien d'invitation et la connexion Google. Le niveau de l'ordi (facile, normal, difficile) se choisit dans 🏠 Accueil. Ça marche sans compte et hors ligne. La partie contre l'ordi est sauvegardée sur l'appareil (et dans ton compte si tu es connecté) : tu la reprends depuis ☰ → Mes parties.
 
 **À deux :**
 
