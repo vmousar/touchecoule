@@ -4,6 +4,10 @@ Bataille navale **à deux joueurs en ligne**, chacun avec **son propre compte Gm
 
 ## Comment on joue
 
+**Contre l'ordi** : sur l'écran d'accueil, choisis le niveau (facile, normal, difficile) et touche **Jouer contre l'ordi**. Ça marche aussi sans compte et hors ligne.
+
+**À deux :**
+
 1. Le joueur 1 se connecte avec Google et touche **Nouvelle partie**.
 2. Il envoie le lien d'invitation (bouton **Partager**) au joueur 2, qui se connecte avec **son** compte Gmail.
 3. Chacun place ses 5 navires (ou **Aléatoire**) puis touche **Je suis prêt**.

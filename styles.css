@@ -22,6 +22,7 @@ h3 small { color: var(--muted); font-weight: normal; }
 .avatar { width: 30px; height: 30px; border-radius: 50%; }
 .row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 .join { display: flex; gap: 8px; margin-top: 12px; }
+.select { background: #071d33; color: var(--text); border: 1px solid var(--line); border-radius: 10px; padding: 10px; font-size: 1rem; }
 input { flex: 1; min-width: 0; background: #071d33; color: var(--text); border: 1px solid var(--line); border-radius: 10px; padding: 10px; font-size: 1rem; }
 .game-list { list-style: none; padding: 0; margin: 0; }
 .game-list li { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); gap: 8px; }

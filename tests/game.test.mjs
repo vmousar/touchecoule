@@ -29,3 +29,24 @@ const cases = {
 for (const [t, [x, y]] of Object.entries(cases)) assert.deepEqual(G.parseCoordinate(t), { x, y }, t);
 for (const t of ["bonjour", "K5", "B11", ""]) assert.equal(G.parseCoordinate(t), null, t);
 console.log("OK tous les tests passent");
+
+// IA : termine toujours, ne tire jamais deux fois au même endroit, et « difficile » bat « facile »
+function playCpu(level) {
+  const fleet = G.randomFleet();
+  const shots = [], seen = new Set();
+  while (true) {
+    const remaining = fleet.filter((s) => !s.cells.every(([x, y]) => seen.has(G.key(x, y)))).map((s) => s.cells.length);
+    const { x, y } = G.cpuPickShot(shots, level, remaining);
+    assert.ok(!seen.has(G.key(x, y)), "jamais deux fois la même case");
+    const r = G.resolveShot(fleet, seen, x, y);
+    seen.add(G.key(x, y));
+    shots.push({ x, y, result: r.result, sunkCells: r.ship?.cells });
+    if (r.allSunk) return shots.length;
+    assert.ok(shots.length <= 100);
+  }
+}
+const avg = (lvl, n = 150) => { let t = 0; for (let i = 0; i < n; i++) t += playCpu(lvl); return t / n; };
+const res = { facile: avg("facile"), normal: avg("normal"), difficile: avg("difficile") };
+console.log("Coups moyens pour gagner :", res);
+assert.ok(res.difficile < res.normal && res.normal < res.facile);
+console.log("OK IA");

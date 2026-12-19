@@ -39,6 +39,15 @@
       <button id="btn-login" class="btn primary">
         <span class="g">G</span> Se connecter avec Google
       </button>
+      <p class="muted">ou</p>
+      <div class="row">
+        <select id="cpu-level-guest" class="select">
+          <option value="facile">Facile</option>
+          <option value="normal" selected>Normal</option>
+          <option value="difficile">Difficile</option>
+        </select>
+        <button id="btn-solo-guest" class="btn">🤖 Jouer contre l'ordi sans compte</button>
+      </div>
     </section>
 
     <!-- Accueil -->
@@ -50,6 +59,17 @@
           <input id="join-code" placeholder="Code ou lien d'invitation" autocomplete="off" required>
           <button class="btn">Rejoindre</button>
         </form>
+      </div>
+      <div class="card">
+        <h3>🤖 Contre l'ordi</h3>
+        <div class="row">
+          <select id="cpu-level" class="select">
+            <option value="facile">Facile</option>
+            <option value="normal" selected>Normal</option>
+            <option value="difficile">Difficile</option>
+          </select>
+          <button id="btn-solo" class="btn primary">Jouer contre l'ordi</button>
+        </div>
       </div>
       <div class="card">
         <h3>Mes parties</h3>

@@ -55,6 +55,7 @@ $("btn-logout").onclick = () => { leaveGame(); signOut(auth); };
 let me = null;
 let unsubList = null;
 onAuthStateChanged(auth, (user) => {
+  if (!user && me?.guest) return;
   me = user;
   $("btn-logout").hidden = !user;
   $("me-photo").hidden = !user?.photoURL;
@@ -116,11 +117,15 @@ $("form-join").onsubmit = (e) => {
   const id = v.match(/[?&]partie=([\w-]+)/)?.[1] || v;
   if (id) openGame(id);
 };
-$("btn-back").onclick = () => { leaveGame(); history.pushState({}, "", location.pathname); show("screen-lobby"); };
+$("btn-back").onclick = () => {
+  const wasGuest = me?.guest;
+  leaveGame(); history.pushState({}, "", location.pathname);
+  if (wasGuest) { me = null; show("screen-login"); } else show("screen-lobby");
+};
 addEventListener("popstate", route);
 
 function route() {
-  if (!me) return;
+  if (!me || me.guest) return;
   const id = new URLSearchParams(location.search).get("partie");
   if (id) openGame(id, false); else { leaveGame(); show("screen-lobby"); }
 }
@@ -134,6 +139,7 @@ let lastStatus = null, lastTurn = null;
 
 function leaveGame() {
   unsubGame?.(); unsubShots?.(); unsubGame = unsubShots = null;
+  clearTimeout(cpuTimer); solo = null;
   stopListening();
   gameId = game = myFleet = oppFleet = null; shots = [];
 }
@@ -212,7 +218,7 @@ function onGame(g) {
   else if (g.status === "placing") st.textContent = needPlace ? "Place tes navires !" : "Prêt ! L'adversaire place ses navires…";
   else if (g.status === "playing") {
     if (g.turn === me.uid) { st.textContent = "🎯 À toi de tirer !"; st.classList.add("myturn"); }
-    else st.textContent = "⏳ L'adversaire vise…";
+    else st.textContent = solo ? "🤖 L'ordi vise…" : "⏳ L'adversaire vise…";
   } else if (g.status === "finished") {
     st.textContent = g.winner === me.uid ? "🏆 Victoire ! Tu as coulé toute sa flotte." : "💥 Défaite… ta flotte est au fond de l'eau.";
     if (prevStatus && prevStatus !== "finished") {
@@ -283,6 +289,7 @@ function flash(boardId, x, y) {
 
 // Le défenseur calcule lui-même le résultat des tirs reçus (sa flotte reste secrète).
 function resolvePending() {
+  if (solo) return;
   if (!game || game.status !== "playing" || !myFleet) return;
   const incoming = shots.filter((s) => s.target === me.uid);
   for (const s of incoming) {
@@ -311,12 +318,85 @@ async function fire(x, y) {
   if (shots.some((s) => s.by === me.uid && s.x === x && s.y === y)) { sounds.invalid(); toast(`Tu as déjà tiré en ${G.label(x, y)}`); return; }
   sounds.fire();
   stopListening();
+  if (solo) return soloShot(me.uid, x, y);
   try {
     await addDoc(collection(db, "games", gameId, "shots"), {
       by: me.uid, target: opponent(), x, y, result: null, sunk: null, createdAt: serverTimestamp(),
     });
   } catch (e) { toast("Tir refusé : " + e.code); }
 }
+
+// ---------- Mode solo contre l'ordi (tout se passe sur l'appareil, sans réseau) ----------
+let solo = null, cpuTimer = null;
+const CPU_NAMES = { facile: "L'ordi (facile)", normal: "L'ordi", difficile: "L'ordi (difficile)" };
+
+function startSolo(level) {
+  unlock();
+  leaveGame();
+  solo = { level };
+  gameId = "solo";
+  history.pushState({}, "", location.pathname);
+  show("screen-game");
+  $("log").innerHTML = "";
+  seenResults = new Set(); resolving = new Set(); firstShotsLoad = false;
+  placing = []; selected = G.FLEET[0].id; lastStatus = lastTurn = null;
+  oppFleet = G.randomFleet();
+  game = null;
+  soloUpdate({
+    players: [me.uid, "cpu"],
+    names: { [me.uid]: me.displayName || "Toi", cpu: CPU_NAMES[level] },
+    status: "placing", ready: { cpu: true }, turn: null, winner: null,
+  });
+}
+
+function soloUpdate(patch) {
+  const g = { ...(game || {}), ...patch };
+  onGame(g);
+  if (g.status === "playing" && g.turn === "cpu") {
+    clearTimeout(cpuTimer);
+    cpuTimer = setTimeout(cpuPlay, 1300 + Math.random() * 900);
+  }
+}
+
+function cpuPlay() {
+  if (!solo || game?.status !== "playing" || game.turn !== "cpu") return;
+  const mine = shots.filter((s) => s.by === "cpu");
+  const known = mine.map((s) => ({ x: s.x, y: s.y, result: s.result, sunkCells: s.sunk ? G.decodeFleet([s.sunk])[0].cells : null }));
+  const hitKeys = new Set(mine.map((s) => G.key(s.x, s.y)));
+  const remaining = myFleet.filter((f) => !f.cells.every(([x, y]) => hitKeys.has(G.key(x, y)))).map((f) => f.cells.length);
+  const { x, y } = G.cpuPickShot(known, solo.level, remaining);
+  sounds.fire();
+  soloShot("cpu", x, y);
+}
+
+function soloShot(by, x, y) {
+  const target = by === "cpu" ? me.uid : "cpu";
+  const fleet = by === "cpu" ? myFleet : oppFleet;
+  const id = "s" + shots.length;
+  const prior = new Set(shots.filter((s) => s.by === by).map((s) => G.key(s.x, s.y)));
+  shots = [...shots, { id, by, target, x, y, result: null, sunk: null }];
+  renderAll();
+  // petit suspense pendant que l'obus vole
+  setTimeout(() => {
+    if (!solo) return;
+    const r = G.resolveShot(fleet, prior, x, y);
+    const done = { id, by, target, x, y, result: r.result, sunk: r.ship ? G.encodeFleet([r.ship])[0] : null };
+    shots = shots.map((s) => (s.id === id ? done : s));
+    seenResults.add(id);
+    announce(done);
+    if (r.allSunk) soloUpdate({ status: "finished", winner: by, turn: null });
+    else if (r.result === "miss") soloUpdate({ turn: target });
+    else soloUpdate({});
+  }, 650);
+}
+
+$("btn-solo").onclick = () => startSolo($("cpu-level").value);
+$("btn-solo-guest").onclick = () => {
+  me = { uid: "moi", displayName: "Toi", photoURL: "", guest: true };
+  startSolo($("cpu-level-guest").value);
+};
+$("cpu-level").value = $("cpu-level-guest").value = localStorage.getItem("tc-level") || "normal";
+for (const id of ["cpu-level", "cpu-level-guest"]) $(id).onchange = (e) => localStorage.setItem("tc-level", e.target.value);
 
 // ---------- Placement ----------
 function buildPicker() {
@@ -336,6 +416,12 @@ $("btn-random").onclick = () => { placing = G.randomFleet(); sounds.place(); ren
 $("btn-clear").onclick = () => { placing = []; selected = G.FLEET[0].id; renderAll(); };
 $("btn-ready").onclick = async () => {
   if (!G.validateFleet(placing)) return;
+  if (solo) {
+    myFleet = placing.map((s) => ({ ...s }));
+    soloUpdate({ ready: { [me.uid]: true, cpu: true }, status: "playing", turn: Math.random() < 0.5 ? me.uid : "cpu" });
+    sounds.place();
+    return;
+  }
   $("btn-ready").disabled = true;
   try {
     await setDoc(doc(db, "games", gameId, "boards", me.uid), { ships: G.encodeFleet(placing) });
@@ -430,7 +516,7 @@ function renderEnemy() {
   const mine = shots.filter((s) => s.by === me.uid);
   const byCell = new Map(mine.map((s) => [G.key(s.x, s.y), s]));
   const sunkCells = new Set(mine.filter((s) => s.sunk).flatMap((s) => G.decodeFleet([s.sunk])[0].cells.map(([x, y]) => G.key(x, y))));
-  const reveal = new Set((oppFleet || []).flatMap((s) => s.cells.map(([x, y]) => G.key(x, y))));
+  const reveal = new Set((game?.status === "finished" ? oppFleet || [] : []).flatMap((s) => s.cells.map(([x, y]) => G.key(x, y))));
   const last = mine.at(-1);
   const el = $("board-enemy");
   el.classList.toggle("can-fire", canFire());
