@@ -23,12 +23,12 @@ Flotte : porte-avions (5), croiseur (4), contre-torpilleur (3), sous-marin (3), 
 3. **Build → Firestore Database → Créer une base de données** → mode production → région `europe-west`.
 4. Onglet **Règles** de Firestore : colle le contenu de [`firestore.rules`](firestore.rules) → **Publier**.
 5. ⚙️ **Paramètres du projet → Vos applications → `</>` (Web)** → donne un nom → copie l'objet `firebaseConfig`
-   dans [`firebase-config.js`](firebase-config.js) puis commit.
+   dans [`firebase-config.js`](firebase-config.js) puis commit (ou envoie-la à Claude, qui la mettra en place).
 
-### 2. Activer GitHub Pages
-1. Sur GitHub : **Settings → Pages → Source : Deploy from a branch → `main` / `(root)`** → Save.
-   (GitHub Pages sur un dépôt **privé** demande un compte GitHub Pro ; sinon rends le dépôt public : la config Firebase n'est pas un secret, la sécurité vient des règles Firestore.)
-2. L'adresse sera `https://vmousar.github.io/touchecoule/`.
+### 2. GitHub Pages
+Déjà actif : le site est publié depuis la branche `gh-pages` à l'adresse <https://vmousar.github.io/touchecoule/>.
+Pour publier une modification, pousse-la sur `main` **et** sur `gh-pages` (`git push origin main main:gh-pages`),
+ou choisis `main` comme source dans **Settings → Pages**.
 
 ### 3. Autoriser le domaine dans Firebase
 **Authentication → Paramètres → Domaines autorisés → Ajouter** : `vmousar.github.io`.
