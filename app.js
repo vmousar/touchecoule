@@ -6,12 +6,12 @@ import {
   getFirestore, doc, collection, addDoc, setDoc, getDoc, getDocs, onSnapshot, query, where, orderBy,
   runTransaction, serverTimestamp, deleteDoc, updateDoc, writeBatch,
 } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
-import { firebaseConfig } from "./firebase-config.js?v=32";
-import * as G from "./game.js?v=32";
-import { sounds, isMuted, setMuted, getVolume, setVolume, unlock } from "./sounds.js?v=32";
-import { NATIONS, nation, shipInfo } from "./nations.js?v=32";
-import { shipSVG } from "./ships.js?v=32";
-import { icon, hydrateIcons } from "./icons.js?v=32";
+import { firebaseConfig } from "./firebase-config.js?v=33";
+import * as G from "./game.js?v=33";
+import { sounds, isMuted, setMuted, getVolume, setVolume, unlock } from "./sounds.js?v=33";
+import { NATIONS, nation, shipInfo } from "./nations.js?v=33";
+import { shipSVG } from "./ships.js?v=33";
+import { icon, hydrateIcons } from "./icons.js?v=33";
 hydrateIcons();
 
 const $ = (id) => document.getElementById(id);
