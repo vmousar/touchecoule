@@ -6,12 +6,12 @@ import {
   getFirestore, doc, collection, addDoc, setDoc, getDoc, getDocs, onSnapshot, query, where, orderBy,
   runTransaction, serverTimestamp, deleteDoc, updateDoc, writeBatch,
 } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
-import { firebaseConfig } from "./firebase-config.js?v=23";
-import * as G from "./game.js?v=23";
-import { sounds, isMuted, setMuted, getVolume, setVolume, unlock } from "./sounds.js?v=23";
-import { NATIONS, nation, shipInfo } from "./nations.js?v=23";
-import { shipSVG } from "./ships.js?v=23";
-import { icon, hydrateIcons } from "./icons.js?v=23";
+import { firebaseConfig } from "./firebase-config.js?v=24";
+import * as G from "./game.js?v=24";
+import { sounds, isMuted, setMuted, getVolume, setVolume, unlock } from "./sounds.js?v=24";
+import { NATIONS, nation, shipInfo } from "./nations.js?v=24";
+import { shipSVG } from "./ships.js?v=24";
+import { icon, hydrateIcons } from "./icons.js?v=24";
 hydrateIcons();
 
 const $ = (id) => document.getElementById(id);
@@ -1244,7 +1244,7 @@ function renderMine(isPlacing) {
     if (s && s.result == null) c.classList.add("pending");
     if (last && last.x === x && last.y === y) c.classList.add("last");
     if (isPlacing) {
-      c.onclick = () => placeAt(x, y);
+      c.onclick = () => { if (suppressClick) { suppressClick = false; return; } placeAt(x, y); };
       c.onpointerenter = (e) => { if (e.pointerType === "mouse") { hoverCell = [x, y]; updatePreview(); } };
     }
   });
@@ -1264,12 +1264,65 @@ function renderMine(isPlacing) {
 function updatePreview() {
   const el = $("board-me");
   el.querySelectorAll(".preview").forEach((c) => c.classList.remove("preview", "bad"));
+  if (drag) { const { cells, bad } = dragCells(); for (const [x, y] of cells) el.querySelector(`[data-x="${x}"][data-y="${y}"]`)?.classList.add("preview", ...(bad ? ["bad"] : [])); return; }
   if (!hoverCell || !selected || $("placement").hidden) return;
   const f = G.FLEET.find((f) => f.id === selected);
   const cells = G.shipCells(hoverCell[0], hoverCell[1], f.size, horizontal);
   const bad = !G.canPlace(placing, cells, f.id);
   for (const [x, y] of cells) el.querySelector(`[data-x="${x}"][data-y="${y}"]`)?.classList.add("preview", ...(bad ? ["bad"] : []));
 }
+
+// ---------- Appui long : soulever un navire et le faire glisser (aperçu vert / rouge) ----------
+let drag = null, pressTimer = null, pressStart = null, suppressClick = false;
+const LONG_PRESS = 350;
+function dragCells() {
+  const ox = drag.horiz ? drag.grab : 0, oy = drag.horiz ? 0 : drag.grab;
+  let x = drag.at[0] - ox, y = drag.at[1] - oy;
+  // on garde le navire dans la grille
+  x = Math.max(0, Math.min(x, G.SIZE - (drag.horiz ? drag.size : 1)));
+  y = Math.max(0, Math.min(y, G.SIZE - (drag.horiz ? 1 : drag.size)));
+  const cells = G.shipCells(x, y, drag.size, drag.horiz);
+  return { cells, bad: !G.canPlace(placing, cells, drag.id) };
+}
+const meCellAt = (e) => { const c = document.elementFromPoint(e.clientX, e.clientY)?.closest?.("#board-me .cell"); return c ? [+c.dataset.x, +c.dataset.y] : null; };
+$("board-me").addEventListener("pointerdown", (e) => {
+  if ($("placement").hidden || !game) return;
+  const at = meCellAt(e); if (!at) return;
+  pressStart = { x: e.clientX, y: e.clientY };
+  clearTimeout(pressTimer);
+  pressTimer = setTimeout(() => {
+    const ship = placing.find((s) => s.cells.some(([a, b]) => a === at[0] && b === at[1]));
+    if (ship) {
+      const horiz = ship.cells.length < 2 || ship.cells[0][1] === ship.cells[1][1];
+      const grab = ship.cells.findIndex(([a, b]) => a === at[0] && b === at[1]);
+      drag = { id: ship.id, size: ship.cells.length, horiz, grab, at, orig: ship };
+      placing = placing.filter((s) => s !== ship);
+    } else {
+      const f = G.FLEET.find((f) => f.id === selected); if (!f) return;
+      drag = { id: f.id, size: f.size, horiz: horizontal, grab: 0, at, orig: null };
+    }
+    navigator.vibrate?.(15); sounds.place();
+    $("board-me").classList.add("dragging");
+    renderAll();
+  }, LONG_PRESS);
+});
+addEventListener("pointermove", (e) => {
+  if (drag) { e.preventDefault(); const at = meCellAt(e); if (at && (at[0] !== drag.at[0] || at[1] !== drag.at[1])) { drag.at = at; updatePreview(); } return; }
+  if (pressTimer && pressStart && Math.hypot(e.clientX - pressStart.x, e.clientY - pressStart.y) > 10) { clearTimeout(pressTimer); pressTimer = null; }
+}, { passive: false });
+function endDrag(cancel) {
+  clearTimeout(pressTimer); pressTimer = null;
+  if (!drag) return;
+  const { cells, bad } = dragCells();
+  if (!cancel && !bad) { placing = placing.filter((s) => s.id !== drag.id).concat({ id: drag.id, cells }); sounds.place(); selected = G.FLEET.find((ff) => !placing.some((s) => s.id === ff.id))?.id ?? null; }
+  else { if (drag.orig) placing = placing.concat(drag.orig); sounds.invalid(); }
+  drag = null; suppressClick = true; setTimeout(() => (suppressClick = false), 400);
+  $("board-me").classList.remove("dragging");
+  renderAll();
+}
+addEventListener("pointerup", () => endDrag(false));
+addEventListener("pointercancel", () => endDrag(true));
+$("board-me").addEventListener("contextmenu", (e) => { if (!$("placement").hidden) e.preventDefault(); });
 
 // Navires en train de couler : clé "cible:navire" → instant de départ de l'animation
 const sinkingAt = new Map();
