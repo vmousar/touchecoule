@@ -15,6 +15,8 @@ Bataille navale **à deux joueurs en ligne**, chacun avec **son propre compte Gm
    Coche **Écoute automatique** pour que le micro s'ouvre tout seul à chaque tour.
 5. Le premier qui coule toute la flotte adverse gagne. À la fin, les navires restants de l'adversaire sont révélés.
 
+**Nations** : France, Russie, États-Unis, Royaume-Uni, Allemagne, Japon, Chine, Italie et Inde, chacune avec ses vrais navires (dessinés en SVG dans `ships.js`, noms dans `nations.js`). En solo, la France affronte la Russie par défaut ; à deux, chacun choisit sa nation au moment de placer sa flotte.
+
 Flotte : porte-avions (5), croiseur (4), contre-torpilleur (3), sous-marin (3), torpilleur (2). Les navires ne peuvent pas se toucher. Quand tu touches, tu rejoues.
 
 **Voix** : la dictée marche sur Chrome (Android, ordinateur) et Safari (iPhone). Pas sur Firefox. L'app annonce aussi à voix haute « touché », « coulé », « à l'eau » (désactivable).

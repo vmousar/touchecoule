@@ -173,3 +173,35 @@ input { flex: 1; min-width: 0; }
 .drawer-sec .game-list li { flex-wrap: wrap; font-size: .92rem; }
 .drawer-actions { display: grid; gap: 8px; }
 .btn.small { padding: 6px 12px; font-size: .9rem; margin-top: 6px; }
+/* ---------- Navires dessinés ---------- */
+.ships { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(11, 1fr); grid-template-rows: repeat(11, 1fr); gap: 2px; pointer-events: none; z-index: 1; }
+.ship-svg { position: relative; filter: drop-shadow(0 3px 3px #0009); }
+.ship-svg svg { width: 100%; height: 100%; display: block; }
+/* épave : inclinée, enfoncée, à moitié sous l'eau */
+.ship-svg.sunk { filter: none; }
+.ship-svg.sunk svg { transform: rotate(4deg) scale(.92); filter: sepia(.9) saturate(1.6) hue-rotate(-20deg) brightness(.9); opacity: 1; }
+.ship-svg.sunk::after { content: ""; position: absolute; inset: -2px; border-radius: 8px; background: linear-gradient(#0b335433, #0a2e4c66); }
+.ship-svg.sinking svg { animation: sink 2600ms cubic-bezier(.5,0,.8,.6) var(--t, 0ms) both; }
+.ship-svg.sinking::after { animation: flood 2600ms ease-in var(--t, 0ms) both; }
+@keyframes sink {
+  0% { transform: none; filter: none; opacity: 1; }
+  15% { transform: rotate(-4deg) translate(2%, 0); filter: brightness(1.2); }
+  35% { transform: rotate(7deg) scale(.98) translate(-2%, 3%); filter: grayscale(.3) brightness(.85); }
+  60% { transform: rotate(-3deg) scale(.92) translate(1%, 5%); }
+  100% { transform: rotate(4deg) scale(.92); filter: sepia(.9) saturate(1.6) hue-rotate(-20deg) brightness(.9); opacity: 1; }
+}
+@keyframes flood { 0%, 20% { opacity: 0; } 100% { opacity: 1; } }
+.bubble { position: absolute; width: var(--s); height: var(--s); margin: calc(var(--s) / -2); border-radius: 50%; border: 1.5px solid #d6f1ffcc; background: #ffffff22; z-index: 2;
+  animation: bubble 1.3s ease-out calc(var(--t, 0ms) + var(--d)) both; }
+@keyframes bubble { 0% { transform: translateY(6px) scale(.3); opacity: 0; } 20% { opacity: 1; } 100% { transform: translateY(-22px) scale(1.2); opacity: 0; } }
+.swirl { position: absolute; left: 50%; top: 50%; width: 120%; aspect-ratio: 1; max-height: 260%; transform: translate(-50%, -50%); border-radius: 50%; border: 2px dashed #bfe3ff88; z-index: 2;
+  animation: swirl 2.4s ease-out calc(var(--t, 0ms) + 600ms) both; }
+@keyframes swirl { 0% { opacity: 0; transform: translate(-50%, -50%) scale(.4) rotate(0); } 30% { opacity: .9; } 100% { opacity: 0; transform: translate(-50%, -50%) scale(1.3) rotate(200deg); } }
+.ship-svg.ghost { opacity: .55; filter: grayscale(.3); }
+.mine .cell.ship:not(.onship) { background: var(--sea); }
+.cell.hit, .cell.miss, .cell.pending, .cell.last, .cell.preview { z-index: 2; }
+.cell.onship, .enemy .cell.sunk { background: radial-gradient(circle, #ff7a3dcc 0%, #ff3d3d55 45%, #0000 72%); box-shadow: none; }
+.cell.onship::after, .enemy .cell.sunk::after { content: "🔥"; font-size: .9em; text-shadow: none; }
+.enemy .cell.sunk { background: radial-gradient(circle, #ff7a3d99 0%, #0000 70%); }
+.flag { font-size: 1.1em; }
+.nation-pick { display: flex; align-items: center; gap: 8px; margin: 4px 0 10px; color: var(--muted); }

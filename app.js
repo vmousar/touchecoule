@@ -6,9 +6,11 @@ import {
   getFirestore, doc, collection, addDoc, setDoc, getDoc, onSnapshot, query, where, orderBy,
   runTransaction, serverTimestamp, deleteDoc,
 } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
-import { firebaseConfig } from "./firebase-config.js?v=5";
-import * as G from "./game.js?v=5";
-import { sounds, toggleMute, isMuted, unlock } from "./sounds.js?v=5";
+import { firebaseConfig } from "./firebase-config.js?v=6";
+import * as G from "./game.js?v=6";
+import { sounds, toggleMute, isMuted, unlock } from "./sounds.js?v=6";
+import { NATIONS, nation, shipInfo } from "./nations.js?v=6";
+import { shipSVG } from "./ships.js?v=6";
 
 const $ = (id) => document.getElementById(id);
 const show = (screen) => document.querySelectorAll(".screen").forEach((s) => (s.hidden = s.id !== screen));
@@ -97,6 +99,28 @@ onAuthStateChanged(auth, (user) => {
 });
 const firstName = (n) => (n || "Joueur").split(" ")[0];
 
+// ---------- Nations ----------
+let myNation = localStorage.getItem("tc-nation") || "fr";
+let cpuNation = localStorage.getItem("tc-cpu-nation") || "ru";
+function fillNationSelect(el, value) {
+  el.innerHTML = NATIONS.map((n) => `<option value="${n.id}">${n.flag} ${n.name}</option>`).join("");
+  el.value = value;
+}
+fillNationSelect($("nation-select"), myNation);
+fillNationSelect($("cpu-nation"), cpuNation);
+$("nation-select").onchange = (e) => {
+  myNation = e.target.value; localStorage.setItem("tc-nation", myNation);
+  if (solo && myNation === cpuNation) { solo.cpuNation = NATIONS.find((n) => n.id !== myNation && n.id === "ru")?.id || (myNation === "us" ? "ru" : "us"); }
+  sounds.place(); if (game) onGame({ ...game });
+};
+$("cpu-nation").onchange = (e) => { cpuNation = e.target.value; localStorage.setItem("tc-cpu-nation", cpuNation); };
+/** Nation d'un joueur de la partie en cours. */
+function nationOf(uid) {
+  if (solo) return uid === "cpu" ? solo.cpuNation : myNation;
+  if (uid === me?.uid && !game?.ready?.[uid]) return myNation;
+  return game?.nations?.[uid] || "fr";
+}
+
 // ---------- Accueil ----------
 function watchMyGames() {
   unsubList?.();
@@ -141,6 +165,7 @@ $("btn-new").onclick = async () => {
   const ref = await addDoc(collection(db, "games"), {
     players: [me.uid],
     names: { [me.uid]: me.displayName || "Joueur" },
+    nations: { [me.uid]: myNation },
     photos: { [me.uid]: me.photoURL || "" },
     status: "waiting", ready: {}, turn: null, winner: null,
     createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
@@ -215,6 +240,7 @@ async function joinGame(ref) {
     tx.update(ref, {
       players: [g.players[0], me.uid],
       [`names.${me.uid}`]: me.displayName || "Joueur",
+      [`nations.${me.uid}`]: myNation,
       [`photos.${me.uid}`]: me.photoURL || "",
       status: "placing", updatedAt: serverTimestamp(),
     });
@@ -227,8 +253,10 @@ function onGame(g) {
   const prevStatus = lastStatus, prevTurn = lastTurn;
   game = g; lastStatus = g.status; lastTurn = g.turn;
   const opp = opponent();
-  $("vs-me").textContent = firstName(me.displayName);
-  $("vs-opp").textContent = opp ? firstName(g.names?.[opp]) : "…";
+  $("vs-me").textContent = `${nation(nationOf(me.uid)).flag} ${firstName(me.displayName)}`;
+  $("vs-opp").textContent = opp ? `${firstName(g.names?.[opp])} ${g.ready?.[opp] || solo ? nation(nationOf(opp)).flag : ""}` : "…";
+  $("flag-me").textContent = nation(nationOf(me.uid)).flag;
+  $("flag-enemy").textContent = opp && (g.ready?.[opp] || solo) ? nation(nationOf(opp)).flag : "";
 
   if (prevStatus === "waiting" && g.status !== "waiting") { sounds.join(); toast(`${firstName(g.names[opp])} a rejoint la partie !`); }
 
@@ -303,16 +331,17 @@ function onShots(snap) {
 }
 
 const RESULT_TEXT = { miss: "à l'eau", hit: "touché !", sunk: "touché, coulé !" };
-function shipName(id) { return G.FLEET.find((f) => f.id === id)?.name ?? "navire"; }
+function shipName(id, owner) { return id ? shipInfo(nationOf(owner), id).label : "navire"; }
 
 function announce(s) {
   const mine = s.by === me.uid;
   ({ miss: sounds.miss, hit: sounds.hit, sunk: sounds.sunk })[s.result]();
+  if (s.result === "sunk" && s.sunk) sinkingAt.set(`${s.target}:${s.sunk.id}`, performance.now() + 350);
   impact(mine ? "enemy" : "me", s.x, s.y, s.result);
   if (!mine && s.result !== "miss") { const f = $("fab-fleet"); f.classList.remove("hurt"); void f.offsetWidth; f.classList.add("hurt"); }
   $("ticker").textContent = `${mine ? "🎯 Toi" : (solo ? "🤖 " : "💣 ") + firstName(game?.names?.[s.by])} → ${G.label(s.x, s.y)} : ${RESULT_TEXT[s.result]}`;
   let text = `${G.label(s.x, s.y)} : ${RESULT_TEXT[s.result]}`;
-  if (s.result === "sunk") text += ` ${mine ? "Tu as coulé son" : "Il a coulé ton"} ${shipName(s.sunk?.id).toLowerCase()}.`;
+  if (s.result === "sunk") text += ` ${mine ? "Tu as coulé le" : "Il a coulé ton"} ${shipName(s.sunk?.id, s.target)}.`;
   toast((mine ? "Ton tir " : "Son tir ") + text);
   setTimeout(() => say(`${spokenLabel(s.x, s.y)}, ${RESULT_TEXT[s.result].replace("!", "")}`), 700);
   addLog(s);
@@ -324,7 +353,7 @@ function addLog(s) {
   const who = s.by === me.uid ? "Toi" : firstName(game?.names?.[s.by]);
   li.innerHTML = `<b></b> → ${G.label(s.x, s.y)} : `;
   li.querySelector("b").textContent = who;
-  li.append(RESULT_TEXT[s.result] + (s.result === "sunk" ? ` (${shipName(s.sunk?.id)})` : ""));
+  li.append(RESULT_TEXT[s.result] + (s.result === "sunk" ? ` (${shipName(s.sunk?.id, s.target)})` : ""));
   $("log").prepend(li);
 }
 
@@ -395,12 +424,12 @@ $("backdrop").onclick = () => setLayer(false);
 $("btn-settings").onclick = (e) => { e.stopPropagation(); $("settings").hidden = !$("settings").hidden; };
 document.addEventListener("click", (e) => { if (!$("settings").contains(e.target) && e.target !== $("btn-settings")) $("settings").hidden = true; });
 
-function fleetStatus(el, sunkIds) {
+function fleetStatus(el, sunkIds, owner) {
   el.innerHTML = "";
   for (const f of G.FLEET) {
     const d = document.createElement("span");
     d.className = "ship-ico" + (sunkIds.has(f.id) ? " sunk" : "");
-    d.title = f.name + (sunkIds.has(f.id) ? " (coulé)" : "");
+    d.title = (owner ? shipName(f.id, owner) : f.name) + (sunkIds.has(f.id) ? " (coulé)" : "");
     d.innerHTML = "<i></i>".repeat(f.size);
     el.append(d);
   }
@@ -453,7 +482,7 @@ const CPU_NAMES = { facile: "L'ordi (facile)", normal: "L'ordi", difficile: "L'o
 function startSolo(level) {
   unlock();
   leaveGame();
-  solo = { level };
+  solo = { level, cpuNation: cpuNation === myNation ? (myNation === "ru" ? "us" : "ru") : cpuNation };
   gameId = "solo";
   history.pushState({}, "", location.pathname);
   show("screen-game");
@@ -540,7 +569,8 @@ function buildPicker() {
   const p = $("fleet-picker"); p.innerHTML = "";
   for (const f of G.FLEET) {
     const b = document.createElement("button");
-    b.textContent = `${f.name} (${f.size})`;
+    b.textContent = `${shipInfo(myNation, f.id).name} (${f.size})`;
+    b.title = shipInfo(myNation, f.id).label;
     b.className = (f.id === selected ? "sel " : "") + (placing.some((s) => s.id === f.id) ? "done" : "");
     b.onclick = () => { selected = f.id; placing = placing.filter((s) => s.id !== f.id); sounds.place(); renderAll(); };
     p.append(b);
@@ -567,7 +597,7 @@ $("btn-ready").onclick = async () => {
     await runTransaction(db, async (tx) => {
       const g = (await tx.get(ref)).data();
       const ready = { ...g.ready, [me.uid]: true };
-      const upd = { [`ready.${me.uid}`]: true, updatedAt: serverTimestamp() };
+      const upd = { [`ready.${me.uid}`]: true, [`nations.${me.uid}`]: myNation, updatedAt: serverTimestamp() };
       if (g.players.length === 2 && g.players.every((p) => ready[p])) {
         upd.status = "playing";
         upd.turn = g.players[Math.random() < 0.5 ? 0 : 1];
@@ -623,6 +653,7 @@ function renderMine(isPlacing) {
   grid(el, (c, x, y) => {
     const k = G.key(x, y), s = incoming.get(k);
     if (shipSet.has(k)) c.classList.add("ship");
+    if (s && s.result !== "miss" && shipSet.has(k)) c.classList.add("onship");
     if (s?.result === "miss") c.classList.add("miss");
     if (s?.result === "hit" || s?.result === "sunk") c.classList.add("hit");
     if (s && s.result == null) c.classList.add("pending");
@@ -638,7 +669,9 @@ function renderMine(isPlacing) {
   const alive = G.FLEET.length - sunkMine;
   $("fab-badge").textContent = `${alive}/${G.FLEET.length}`;
   $("fab-badge").classList.toggle("low", alive <= 2);
-  fleetStatus($("my-fleet"), new Set(shots.filter((s) => s.target === me.uid && s.sunk).map((s) => s.sunk.id)));
+  const mySunk = new Set(shots.filter((s) => s.target === me.uid && s.sunk).map((s) => s.sunk.id));
+  fleetStatus($("my-fleet"), mySunk, me.uid);
+  drawShips("ships-me", fleet.map((ship) => ({ ship, nationId: nationOf(me.uid), cls: mySunk.has(ship.id) ? "sunk" : "" })), me.uid);
 }
 
 // Aperçu du navire sous la souris (sans reconstruire la grille)
@@ -650,6 +683,36 @@ function updatePreview() {
   const cells = G.shipCells(hoverCell[0], hoverCell[1], f.size, horizontal);
   const bad = !G.canPlace(placing, cells, f.id);
   for (const [x, y] of cells) el.querySelector(`[data-x="${x}"][data-y="${y}"]`)?.classList.add("preview", ...(bad ? ["bad"] : []));
+}
+
+// Navires en train de couler : clé "cible:navire" → instant de départ de l'animation
+const sinkingAt = new Map();
+const SINK_MS = 2600;
+/** Dessine les navires (silhouettes SVG) par-dessus une grille. */
+function drawShips(layerId, list, owner) {
+  const el = $(layerId); el.innerHTML = "";
+  for (const { ship, nationId, cls } of list) {
+    const xs = ship.cells.map((c) => c[0]), ys = ship.cells.map((c) => c[1]);
+    const vertical = ship.cells.length > 1 && xs.every((v) => v === xs[0]);
+    const x0 = Math.min(...xs), y0 = Math.min(...ys), n = ship.cells.length;
+    const info = shipInfo(nationId, ship.id);
+    const d = document.createElement("div");
+    d.className = "ship-svg " + (cls || "");
+    d.title = info.label;
+    d.style.gridColumn = `${x0 + 2} / span ${vertical ? 1 : n}`;
+    d.style.gridRow = `${y0 + 2} / span ${vertical ? n : 1}`;
+    d.innerHTML = shipSVG(info.kind, n, vertical, nation(nationId).hull);
+    const t0 = sinkingAt.get(`${owner}:${ship.id}`);
+    if (cls === "sunk" && t0 !== undefined && performance.now() - t0 < SINK_MS + 1500) {
+      // l'animation reprend là où elle en était si la grille est redessinée
+      d.classList.add("sinking");
+      d.style.setProperty("--t", `${t0 - performance.now()}ms`);
+      let b = "";
+      for (let i = 0; i < 10; i++) b += `<span class="bubble" style="left:${10 + Math.random() * 80}%;top:${20 + Math.random() * 60}%;--d:${Math.random() * 1600}ms;--s:${4 + Math.random() * 6}px"></span>`;
+      d.insertAdjacentHTML("beforeend", `<span class="swirl"></span>${b}`);
+    }
+    el.append(d);
+  }
 }
 
 function renderEnemy() {
@@ -668,8 +731,15 @@ function renderEnemy() {
     else c.classList.add(sunkCells.has(k) ? "sunk" : "hit", "hit");
     if (last === s) c.classList.add("last");
   });
-  const sunk = mine.filter((s) => s.result === "sunk").length;
-  fleetStatus($("enemy-fleet"), new Set(mine.filter((s) => s.sunk).map((s) => s.sunk.id)));
+  const opp = opponent();
+  const sunkShips = mine.filter((s) => s.sunk).map((s) => G.decodeFleet([s.sunk])[0]);
+  const sunkIds = new Set(sunkShips.map((s) => s.id));
+  const ghosts = game?.status === "finished" ? (oppFleet || []).filter((s) => !sunkIds.has(s.id)) : [];
+  drawShips("ships-enemy", [
+    ...sunkShips.map((ship) => ({ ship, nationId: nationOf(opp), cls: "sunk" })),
+    ...ghosts.map((ship) => ({ ship, nationId: nationOf(opp), cls: "ghost" })),
+  ], opp);
+  fleetStatus($("enemy-fleet"), sunkIds, opp);
 }
 
 $("btn-share").onclick = async () => {
