@@ -12,8 +12,8 @@
   <link rel="apple-touch-icon" href="icons/icon-192.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <link rel="stylesheet" href="styles.css?v=26">
-  <script type="module" src="app.js?v=26"></script>
+  <link rel="stylesheet" href="styles.css?v=27">
+  <script type="module" src="app.js?v=27"></script>
 </head>
 <body>
   <header class="topbar">
@@ -46,16 +46,24 @@
       <!-- Compte -->
       <div id="account-guest" class="card account" hidden>
         <div class="account-text">
-          <h3><i data-i="lock"></i> Connexion Google</h3>
-          <p>Connecte-toi pour <b>sauvegarder tes parties</b> dans ton compte et <b>jouer à deux</b>. Pas besoin de compte pour jouer contre l'ordi.</p>
+          <h3><i data-i="lock"></i> Connexion</h3>
+          <p>Connecte-toi pour <b>jouer à deux</b> et <b>sauvegarder tes parties</b>. Pas besoin de compte pour jouer contre l'ordi.</p>
         </div>
-        <button id="btn-login" class="btn primary"><span class="g">G</span> Se connecter avec Google</button>
+        <div class="login-choices">
+          <button id="btn-login" class="btn primary"><span class="g">G</span> Avec Google</button>
+          <button id="btn-pseudo" class="btn"><i data-i="users"></i> Avec un pseudo</button>
+        </div>
+        <form id="pseudo-form" class="pseudo-form" hidden>
+          <input id="pseudo-input" maxlength="20" placeholder="Ton pseudo" autocomplete="nickname" required>
+          <button id="btn-pseudo-ok" class="btn primary">C'est parti</button>
+          <p class="muted small">Sans compte Google : ton pseudo et tes parties restent sur cet appareil.</p>
+        </form>
       </div>
       <div id="account-user" class="card account" hidden>
         <img id="account-photo" class="avatar big" alt="" hidden>
         <div class="account-text">
           <h3 id="hello">Bonjour !</h3>
-          <p class="muted">Connecté avec Google : tes parties sont sauvegardées dans ton compte.</p>
+          <p id="account-sub" class="muted">Connecté avec Google : tes parties sont sauvegardées dans ton compte.</p>
         </div>
         <button id="btn-logout2" class="link-btn">Déconnexion</button>
       </div>
@@ -68,7 +76,7 @@
           <button id="btn-new" class="big-btn"><span class="ico"><i data-i="users"></i></span><b>À deux</b><small>j'invite un ami</small></button>
         </div>
         <label class="special-toggle"><input type="checkbox" id="chk-special"> <span><i data-i="zap"></i> <b>Mode spécial</b> : chaque navire a une arme (brouillage, salve, torpille, sonar, tir bonus), perdue s'il coule</span></label>
-        <p id="duo-locked" class="locked" hidden><i data-i="lock"></i> Pour jouer à deux, connecte-toi avec Google (en haut). Chaque joueur utilise son propre compte Gmail.</p>
+        <p id="duo-locked" class="locked" hidden><i data-i="lock"></i> Pour jouer à deux, connecte-toi avec Google ou un pseudo (en haut).</p>
         <details class="more">
           <summary><i data-i="settings"></i> Réglages contre l'ordi</summary>
           <div class="row">
@@ -83,7 +91,7 @@
           </div>
         </details>
         <form id="form-join" class="join">
-          <input id="join-code" placeholder="J'ai reçu un lien : colle-le ici" autocomplete="off" required>
+          <input id="join-code" placeholder="Code de partie (ex. K7MQ3) ou lien" autocomplete="off" required>
           <button id="btn-join" class="btn">Rejoindre</button>
         </form>
       </div>
@@ -112,6 +120,11 @@
 
 
       <div id="placement" class="card" hidden>
+        <div id="wait-code-box" class="wait-code" hidden>
+          <span>Code de la partie à donner à ton adversaire</span>
+          <b id="wait-code"></b>
+          <button id="btn-share-code" class="btn small"><i data-i="share"></i> Partager</button>
+        </div>
         <p><b>Ta flotte est placée au hasard.</b> Relance si elle ne te plaît pas, ou <b>garde le doigt appuyé sur un navire</b> pour le soulever et le faire glisser (vert = possible, rouge = impossible), puis valide.</p>
         <label class="nation-pick">Ma nation : <select id="nation-select" class="select"></select></label>
         <div id="fleet-picker" class="fleet-picker"></div>
@@ -194,12 +207,13 @@
 
     <section id="invite" class="drawer-sec" hidden>
       <h3><i data-i="send"></i> Inviter à cette partie</h3>
-      <p class="muted">Envoie ce lien à ton adversaire, il se connectera avec son propre compte Gmail.</p>
+      <p class="muted">Envoie ce lien à ton adversaire : il se connecte avec Google ou un pseudo.</p>
       <div class="invite-row">
         <input id="invite-link" readonly>
         <button id="btn-share" class="btn"><i data-i="share"></i> Partager</button>
       </div>
-      <p class="muted">Code : <b id="invite-code"></b></p>
+      <p class="muted">Ou donne-lui le code, à taper dans « Rejoindre » sur l'accueil :</p>
+      <p class="invite-code"><b id="invite-code"></b></p>
     </section>
 
     <section id="games-sec" class="drawer-sec">

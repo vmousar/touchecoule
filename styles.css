@@ -523,3 +523,13 @@ html:not(.light) .aim-bar { background: #2a2208f2; border-color: #c99a2e; }
 html:not(.light) .aim-label { color: #ffe08a; }
 html:not(.light) .status.myturn { background: #0f3d28; color: #3dfc9a; box-shadow: 0 0 0 1px #3dfc9a66; }
 .drawer-sec > .toggle { display: flex; justify-content: flex-start; align-items: center; gap: 10px; margin: 0 0 10px; width: auto; }
+
+/* Connexion pseudo + code de partie */
+.login-choices { display: flex; gap: 8px; flex-wrap: wrap; }
+.pseudo-form { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.pseudo-form input { flex: 1; min-width: 140px; }
+.pseudo-form p { flex-basis: 100%; margin: 0; font-size: .8rem; }
+.invite-code b, .wait-code b { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 1.9rem; letter-spacing: .25em; color: var(--accent); user-select: all; -webkit-user-select: all; }
+.wait-code { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 10px 12px; margin-bottom: 10px; border-radius: 12px; border: 1px dashed var(--accent); }
+.wait-code span { flex-basis: 100%; font-size: .85rem; color: var(--muted); }
+.wait-code .btn.small { margin: 0 0 0 auto; }

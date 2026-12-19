@@ -1,17 +1,17 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
 import {
-  getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, onAuthStateChanged, signOut,
+  getAuth, GoogleAuthProvider, signInAnonymously, updateProfile, signInWithPopup, signInWithRedirect, getRedirectResult, onAuthStateChanged, signOut,
 } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
 import {
   getFirestore, doc, collection, addDoc, setDoc, getDoc, getDocs, onSnapshot, query, where, orderBy,
   runTransaction, serverTimestamp, deleteDoc, updateDoc, writeBatch,
 } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
-import { firebaseConfig } from "./firebase-config.js?v=26";
-import * as G from "./game.js?v=26";
-import { sounds, isMuted, setMuted, getVolume, setVolume, unlock } from "./sounds.js?v=26";
-import { NATIONS, nation, shipInfo } from "./nations.js?v=26";
-import { shipSVG } from "./ships.js?v=26";
-import { icon, hydrateIcons } from "./icons.js?v=26";
+import { firebaseConfig } from "./firebase-config.js?v=27";
+import * as G from "./game.js?v=27";
+import { sounds, isMuted, setMuted, getVolume, setVolume, unlock } from "./sounds.js?v=27";
+import { NATIONS, nation, shipInfo } from "./nations.js?v=27";
+import { shipSVG } from "./ships.js?v=27";
+import { icon, hydrateIcons } from "./icons.js?v=27";
 hydrateIcons();
 
 const $ = (id) => document.getElementById(id);
@@ -73,6 +73,31 @@ async function login() {
   }
 }
 $("btn-login").onclick = login;
+
+// ---------- Connexion avec un pseudo (compte anonyme Firebase, lié à cet appareil) ----------
+function askPseudo(msg) {
+  const keep = location.search; // garder la partie à rejoindre après la connexion
+  setMenu(false); goHome();
+  if (keep.includes("partie=")) history.replaceState({}, "", location.pathname + keep);
+  $("pseudo-form").hidden = false;
+  if (msg) toast(msg, 4500);
+  $("pseudo-input").value = localStorage.getItem("tc-pseudo") || "";
+  $("account-guest").scrollIntoView({ block: "center", behavior: "smooth" });
+  setTimeout(() => $("pseudo-input").focus(), 300);
+}
+$("btn-pseudo").onclick = () => { $("pseudo-form").hidden = !$("pseudo-form").hidden; if (!$("pseudo-form").hidden) $("pseudo-input").focus(); };
+$("pseudo-form").onsubmit = async (e) => {
+  e.preventDefault();
+  const name = $("pseudo-input").value.trim().replace(/\s+/g, " ").slice(0, 20);
+  if (name.length < 2) { toast("Choisis un pseudo d'au moins 2 lettres"); return; }
+  localStorage.setItem("tc-pseudo", name);
+  $("btn-pseudo-ok").disabled = true;
+  try { await signInAnonymously(auth); }
+  catch (err) {
+    toast(err.code === "auth/operation-not-allowed" || err.code === "auth/admin-restricted-operation"
+      ? "Connexion par pseudo pas encore activée : il faut activer « Anonyme » dans Firebase > Authentication." : "Connexion impossible : " + err.code, 6000);
+  } finally { $("btn-pseudo-ok").disabled = false; }
+};
 $("menu-login").onclick = () => { setMenu(false); login(); };
 $("btn-logout2").onclick = () => $("btn-logout").onclick();
 $("btn-logout").onclick = () => { setMenu(false); leaveGame(); history.pushState({}, "", location.pathname); signOut(auth); };
@@ -81,7 +106,11 @@ let me = null;
 let unsubList = null;
 const GUEST = { uid: "moi", displayName: "Toi", photoURL: "", guest: true };
 let autoOpen = true; // à l'ouverture : on file directement sur la grille ennemie
-onAuthStateChanged(auth, (user) => {
+onAuthStateChanged(auth, async (user) => {
+  // compte pseudo : on lui donne le nom choisi
+  if (user?.isAnonymous && !user.displayName && localStorage.getItem("tc-pseudo")) {
+    try { await updateProfile(user, { displayName: localStorage.getItem("tc-pseudo") }); } catch {}
+  }
   const wasGuestInSolo = me?.guest && solo && user;
   if (wasGuestInSolo) saveSolo(); // sauvegarde sous l'identité invitée avant de changer de compte
   me = user || GUEST;
@@ -97,14 +126,16 @@ onAuthStateChanged(auth, (user) => {
   // « À deux » : visible mais verrouillé tant qu'on n'est pas connecté
   $("duo-locked").hidden = true;
   $("btn-new").classList.toggle("locked-btn", guest);
-  for (const id of ["join-code", "btn-join"]) $(id).disabled = guest;
+  $("pseudo-form").hidden = true;
+  $("account-sub").textContent = user?.isAnonymous ? "Connecté avec un pseudo : tes parties restent sur cet appareil (elles ne se retrouvent pas sur un autre téléphone)." : "Connecté avec Google : tes parties sont sauvegardées dans ton compte.";
   $("me-photo").hidden = $("menu-photo").hidden = !user?.photoURL;
   if (user?.photoURL) $("me-photo").src = $("menu-photo").src = user.photoURL;
-  $("menu-name").textContent = guest ? "Invité" : user.displayName || "Joueur";
+  $("menu-name").textContent = guest ? "Invité" : me.displayName || "Joueur";
   $("hello").textContent = `Bonjour ${firstName(me.displayName)} !`;
   if (guest) {
     unsubList?.(); unsubList = null;
-    if (new URLSearchParams(location.search).get("partie")) { toast("Connecte-toi avec Google pour rejoindre cette partie.", 5000); show("screen-lobby"); return; }
+    const pending = new URLSearchParams(location.search).get("partie");
+    if (pending) { show("screen-lobby"); renderGameList(); askPseudo(`Pour rejoindre la partie ${pending.length <= 6 ? pending : ""}, choisis un pseudo (ou connecte-toi avec Google).`); return; }
     if (!gameId) { loadSolo() ? goHome() : quickSolo(); }
     renderGameList();
     return;
@@ -265,8 +296,9 @@ function statusLabel(g) {
 }
 
 $("btn-new").onclick = async () => {
-  if (me?.guest) { $("duo-locked").hidden = false; $("duo-locked").classList.remove("pulse"); void $("duo-locked").offsetWidth; $("duo-locked").classList.add("pulse"); return; }
-  const ref = await addDoc(collection(db, "games"), {
+  if (me?.guest) { askPseudo("Pour jouer à deux, choisis un pseudo ou connecte-toi avec Google."); return; }
+  // L'identifiant de la partie est un code court facile à dicter (sans 0/O, 1/I/L)
+  const data = {
     players: [me.uid],
     names: { [me.uid]: me.displayName || "Joueur" },
     nations: { [me.uid]: myNation },
@@ -274,14 +306,27 @@ $("btn-new").onclick = async () => {
     status: "waiting", ready: {}, turn: null, winner: null,
     special: specialOn(), weapons: specialOn() ? { [me.uid]: G.initialWeapons() } : {}, jam: null, bonus: null,
     createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
-  });
-  openGame(ref.id);
+  };
+  for (let i = 0; i < 6; i++) {
+    const code = newCode(), ref = doc(db, "games", code);
+    try {
+      const ok = await runTransaction(db, async (tx) => { if ((await tx.get(ref)).exists()) return false; tx.set(ref, data); return true; });
+      if (ok !== false) return openGame(code);
+    } catch (e) { if (i === 5) toast("Création impossible : " + e.code); }
+  }
 };
+const CODE_CHARS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+const newCode = () => Array.from(crypto.getRandomValues(new Uint8Array(5)), (b) => CODE_CHARS[b % CODE_CHARS.length]).join("");
+/** Code tapé à la main : majuscules, sans espaces, lettres ambiguës corrigées. */
+const normCode = (v) => v.toUpperCase().replace(/[\s-]/g, "");
 $("form-join").onsubmit = (e) => {
   e.preventDefault();
   const v = $("join-code").value.trim();
-  const id = v.match(/[?&]partie=([\w-]+)/)?.[1] || v;
-  if (id) openGame(id);
+  let id = v.match(/[?&]partie=([\w-]+)/)?.[1] || v;
+  if (/^[\w\s-]{4,7}$/.test(id) && id.replace(/[\s-]/g, "").length === 5) id = normCode(id);
+  if (!id) return;
+  if (me?.guest) { history.pushState({}, "", `${location.pathname}?partie=${id}`); askPseudo("Choisis un pseudo (ou connecte-toi avec Google) pour rejoindre la partie."); return; }
+  openGame(id);
 };
 $("btn-back").onclick = () => goHome();
 // 🏠 toujours visible : la partie en cours reste sauvegardée et se reprend depuis l'accueil
@@ -371,12 +416,15 @@ function onGame(g) {
 
   // Invitation
   $("invite").hidden = g.status !== "waiting";
+  if (g.status !== "waiting") $("wait-code-box").hidden = true;
   $("btn-invite").hidden = g.status !== "waiting";
   $("btn-replay").hidden = g.status !== "finished";
   $("btn-replay").innerHTML = icon(solo ? "replay" : "home") + (solo ? " Rejouer" : " Nouvelle partie");
   if (g.status === "waiting") {
     const link = `${location.origin}${location.pathname}?partie=${gameId}`;
     $("invite-link").value = link; $("invite-code").textContent = gameId;
+    $("wait-code").textContent = gameId.length <= 6 ? gameId : "";
+    $("wait-code-box").hidden = gameId.length > 6;
   }
   // Placement
   const needPlace = (g.status === "waiting" || g.status === "placing") && !g.ready?.[me.uid];
@@ -1407,8 +1455,10 @@ function drawSonar(layerId, list) {
   }
 }
 
+$("btn-share-code").onclick = () => $("btn-share").onclick();
 $("btn-share").onclick = async () => {
   const url = $("invite-link").value;
-  if (navigator.share) { try { await navigator.share({ title: "Touché Coulé", text: "Viens jouer à la bataille navale contre moi !", url }); } catch {} }
+  const code = gameId?.length <= 6 ? ` Code de la partie : ${gameId}` : "";
+  if (navigator.share) { try { await navigator.share({ title: "Touché Coulé", text: "Viens jouer à la bataille navale contre moi !" + code, url }); } catch {} }
   else { await navigator.clipboard.writeText(url); toast("Lien copié !"); }
 };
