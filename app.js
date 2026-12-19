@@ -6,12 +6,12 @@ import {
   getFirestore, doc, collection, addDoc, setDoc, getDoc, getDocs, onSnapshot, query, where, orderBy,
   runTransaction, serverTimestamp, deleteDoc, updateDoc, writeBatch,
 } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
-import { firebaseConfig } from "./firebase-config.js?v=24";
-import * as G from "./game.js?v=24";
-import { sounds, isMuted, setMuted, getVolume, setVolume, unlock } from "./sounds.js?v=24";
-import { NATIONS, nation, shipInfo } from "./nations.js?v=24";
-import { shipSVG } from "./ships.js?v=24";
-import { icon, hydrateIcons } from "./icons.js?v=24";
+import { firebaseConfig } from "./firebase-config.js?v=25";
+import * as G from "./game.js?v=25";
+import { sounds, isMuted, setMuted, getVolume, setVolume, unlock } from "./sounds.js?v=25";
+import { NATIONS, nation, shipInfo } from "./nations.js?v=25";
+import { shipSVG } from "./ships.js?v=25";
+import { icon, hydrateIcons } from "./icons.js?v=25";
 hydrateIcons();
 
 const $ = (id) => document.getElementById(id);
@@ -637,6 +637,14 @@ $("end-replay").onclick = () => {
 // ---------- Calque « Ma flotte » ----------
 // Pendant le tour adverse, ma flotte s'affiche toute seule ; elle se referme quand c'est à moi.
 let layerTimer = null, autoLayerOpen = false;
+// Thème : sombre par défaut, clair au choix (mémorisé)
+function applyTheme(light) {
+  document.documentElement.classList.toggle("light", light);
+  document.querySelector('meta[name="theme-color"]').content = light ? "#e6ebf1" : "#030d18";
+  document.querySelectorAll(".chk-light").forEach((c) => (c.checked = light));
+}
+applyTheme(localStorage.getItem("tc-theme") === "light");
+document.querySelectorAll(".chk-light").forEach((c) => (c.onchange = (e) => { localStorage.setItem("tc-theme", e.target.checked ? "light" : "dark"); applyTheme(e.target.checked); }));
 const autoFleetOn = () => $("chk-autofleet").checked;
 $("chk-autofleet").checked = localStorage.getItem("tc-autofleet") !== "0";
 $("chk-autofleet").onchange = (e) => localStorage.setItem("tc-autofleet", e.target.checked ? "1" : "0");

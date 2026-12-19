@@ -360,37 +360,37 @@ input { flex: 1; min-width: 0; }
 /* =====================================================================
    Thème clair gris-bleu (v3) + icônes SVG
    ===================================================================== */
-:root { --text: #14293e; --muted: #5a6e82; --line: #c3cfdb; --card: #fbfcfdf0; --accent: #1f8fd6; --ok: #179a59; --warn: #c78a00; }
-body { background: linear-gradient(180deg, #e6ebf1 0%, #cfd9e3 100%) fixed; color: var(--text); }
+html.light { --text: #14293e; --muted: #5a6e82; --line: #c3cfdb; --card: #fbfcfdf0; --accent: #1f8fd6; --ok: #179a59; --warn: #c78a00; }
+html.light body { background: linear-gradient(180deg, #e6ebf1 0%, #cfd9e3 100%) fixed; color: var(--text); }
 .ic { width: 1.15em; height: 1.15em; vertical-align: -0.2em; flex: none; }
 h2 .ic, h3 .ic { color: var(--accent); }
-.topbar { background: #f4f7faee; border-bottom: 1px solid #c7d2dd; color: var(--text); }
+html.light .topbar { background: #f4f7faee; border-bottom: 1px solid #c7d2dd; color: var(--text); }
 .topbar h1 .ic { color: var(--accent); }
 .icon-btn { color: var(--text); }
 .icon-btn .ic { width: 24px; height: 24px; }
-.card { background: var(--card); border-color: #c7d3df; box-shadow: 0 6px 20px #2a3f5518; }
-.btn { background: #ffffff; color: var(--text); border-color: #b8c6d4; box-shadow: 0 1px 2px #2a3f5520; }
-.btn.primary { background: linear-gradient(#3aa6ea, #1f8fd6); border-color: #1f8fd6; color: #fff; box-shadow: 0 3px 10px #1f8fd644; }
+html.light .card { background: var(--card); border-color: #c7d3df; box-shadow: 0 6px 20px #2a3f5518; }
+html.light .btn { background: #ffffff; color: var(--text); border-color: #b8c6d4; box-shadow: 0 1px 2px #2a3f5520; }
+html.light .btn.primary { background: linear-gradient(#3aa6ea, #1f8fd6); border-color: #1f8fd6; color: #fff; box-shadow: 0 3px 10px #1f8fd644; }
 .btn.primary .ic { color: #fff; }
-input, .select { background: #fff; color: var(--text); border-color: #b8c6d4; }
-.hud { background: #ffffff; border-color: #c7d3df; box-shadow: 0 6px 20px #2a3f5518; }
-.hud-btn { background: #eef3f8; border-color: #c7d3df; color: var(--text); display: flex; align-items: center; justify-content: center; }
+html.light input, html.light .select { background: #fff; color: var(--text); border-color: #b8c6d4; }
+html.light .hud { background: #ffffff; border-color: #c7d3df; box-shadow: 0 6px 20px #2a3f5518; }
+html.light .hud-btn { background: #eef3f8; border-color: #c7d3df; color: var(--text); display: flex; align-items: center; justify-content: center; }
 .hud-btn .ic { width: 22px; height: 22px; }
-.versus b { color: var(--warn); }
-.status { background: #e8eef4; }
-.status.myturn { background: #d6f7e5; color: #0f7a45; box-shadow: 0 0 0 1px #8fdcb3; animation: none; }
-.popover { background: #fff; border-color: #c7d3df; box-shadow: 0 10px 30px #2a3f5533; color: var(--text); }
-.toggle { color: var(--text); }
-.fleet-picker button { background: #fff; color: var(--text); border-color: #c7d3df; }
-.ticker { color: var(--muted); }
-.journal { color: var(--muted); }
+html.light .versus b { color: var(--warn); }
+html.light .status { background: #e8eef4; }
+html.light .status.myturn { background: #d6f7e5; color: #0f7a45; box-shadow: 0 0 0 1px #8fdcb3; animation: none; }
+html.light .popover { background: #fff; border-color: #c7d3df; box-shadow: 0 10px 30px #2a3f5533; color: var(--text); }
+html.light .toggle { color: var(--text); }
+html.light .fleet-picker button { background: #fff; color: var(--text); border-color: #c7d3df; }
+html.light .ticker { color: var(--muted); }
+html.light .journal { color: var(--muted); }
 .log li b { color: var(--text); }
 
 /* Zone ennemie : rouge clair */
-#enemy-wrap { background: #fbeae6; border-color: #d77a63; box-shadow: 0 6px 20px #8a3b2b22; }
-#enemy-wrap .board-head h3 { color: #b5432b; }
-#enemy-wrap .board-head h3 .ic { color: #b5432b; }
-#enemy-wrap .board .lbl { color: #8a3b2b; }
+html.light #enemy-wrap { background: #fbeae6; border-color: #d77a63; box-shadow: 0 6px 20px #8a3b2b22; }
+html.light #enemy-wrap .board-head h3 { color: #b5432b; }
+html.light #enemy-wrap .board-head h3 .ic { color: #b5432b; }
+html.light #enemy-wrap .board .lbl { color: #8a3b2b; }
 #enemy-wrap .ticker { color: #8a3b2b; }
 .enemy .cell { background: #eab0a1; box-shadow: 0 0 0 1px #c4654f55 inset; }
 .enemy .cell:nth-child(odd) { background: #e3a493; }
@@ -401,10 +401,10 @@ input, .select { background: #fff; color: var(--text); border-color: #b8c6d4; }
 #enemy-wrap .sweep { opacity: .18; background: conic-gradient(from 0deg at 54.5% 54.5%, #b5432b00 0deg, #b5432b00 300deg, #b5432b88 355deg, #b5432b00 360deg); }
 
 /* Ma flotte : mer bleu-vert claire */
-#me-wrap, .phase-playing #me-wrap, .phase-finished #me-wrap { background: #e2f3f2; border-color: #3aa89a; box-shadow: 0 6px 20px #11796d22; }
-.phase-playing #me-wrap, .phase-finished #me-wrap { box-shadow: 0 -10px 40px #14293e55; }
-#me-wrap .board-head h3 { color: #11796d; }
-#me-wrap .board-head h3 .ic { color: #11796d; }
+html.light #me-wrap, html.light .phase-playing #me-wrap, html.light .phase-finished #me-wrap { background: #e2f3f2; border-color: #3aa89a; box-shadow: 0 6px 20px #11796d22; }
+html.light .phase-playing #me-wrap, html.light .phase-finished #me-wrap { box-shadow: 0 -10px 40px #14293e55; }
+html.light #me-wrap .board-head h3 { color: #11796d; }
+html.light #me-wrap .board-head h3 .ic { color: #11796d; }
 #me-wrap .board .lbl { color: #2d6f68; }
 .mine .cell { background: #9fd8db; box-shadow: 0 0 0 1px #3aa89a55 inset; }
 .mine .cell:nth-child(odd) { background: #93cfd3; }
@@ -415,27 +415,27 @@ input, .select { background: #fff; color: var(--text); border-color: #b8c6d4; }
 .backdrop { background: #14293e55; }
 
 /* Accueil */
-.resume-btn { background: #fff; border-color: #c7d3df; color: var(--text); }
-.resume-btn.hot { background: #e9faf0; border-color: #2fbf71; box-shadow: 0 0 0 1px #2fbf7155; }
-.resume-btn .ico { font-size: 1.2rem; display: flex; align-items: center; gap: 4px; color: var(--accent); }
-.resume-btn .go { color: var(--accent); }
-.resume-btn .mini { background: #f3d2c9; box-shadow: 0 0 0 1px #d77a6388; }
+html.light .resume-btn { background: #fff; border-color: #c7d3df; color: var(--text); }
+html.light .resume-btn.hot { background: #e9faf0; border-color: #2fbf71; box-shadow: 0 0 0 1px #2fbf7155; }
+html.light .resume-btn .ico { font-size: 1.2rem; display: flex; align-items: center; gap: 4px; color: var(--accent); }
+html.light .resume-btn .go { color: var(--accent); }
+html.light .resume-btn .mini { background: #f3d2c9; box-shadow: 0 0 0 1px #d77a6388; }
 .big-btn { background: linear-gradient(#3aa6ea, #1f8fd6); border-color: #1f8fd6; color: #fff; box-shadow: 0 4px 14px #1f8fd644; }
-.big-btn .ico .ic { width: 34px; height: 34px; }
-.big-btn.locked-btn { background: #e3e9ef; color: var(--muted); border-color: #c7d3df; box-shadow: none; }
-.big-btn.locked-btn b::after { content: ""; }
-.special-toggle { background: #fff7de; border-color: #e8c867; color: var(--text); }
-.special-toggle .ic { color: #c78a00; }
-.locked { background: #fff4d6; border-color: #e8c867; color: #7a5a00; }
-.account { border-color: #b8cde0; }
-.more { color: var(--muted); }
+html.light .big-btn .ico .ic { width: 34px; height: 34px; }
+html.light .big-btn.locked-btn { background: #e3e9ef; color: var(--muted); border-color: #c7d3df; box-shadow: none; }
+html.light .big-btn.locked-btn b::after { content: ""; }
+html.light .special-toggle { background: #fff7de; border-color: #e8c867; color: var(--text); }
+html.light .special-toggle .ic { color: #c78a00; }
+html.light .locked { background: #fff4d6; border-color: #e8c867; color: #7a5a00; }
+html.light .account { border-color: #b8cde0; }
+html.light .more { color: var(--muted); }
 
 /* Menu */
-.drawer { background: #f6f8fb; border-right-color: #c7d3df; color: var(--text); box-shadow: 10px 0 40px #14293e44; }
-.drawer-sec { border-top-color: #dbe3eb; }
-.drawer-sec h3 { color: var(--accent); }
-.game-list li { border-top-color: #dbe3eb; }
-.dot { background: #e5a100; box-shadow: none; }
+html.light .drawer { background: #f6f8fb; border-right-color: #c7d3df; color: var(--text); box-shadow: 10px 0 40px #14293e44; }
+html.light .drawer-sec { border-top-color: #dbe3eb; }
+html.light .drawer-sec h3 { color: var(--accent); }
+html.light .game-list li { border-top-color: #dbe3eb; }
+html.light .dot { background: #e5a100; box-shadow: none; }
 
 /* Boutons flottants et armes */
 .fab { color: #fff; display: flex; align-items: center; justify-content: center; }
@@ -443,13 +443,13 @@ input, .select { background: #fff; color: var(--text); border-color: #b8c6d4; }
 .fab-fleet { background: radial-gradient(circle at 35% 30%, #3fc1b2, #11796d); border-color: #bff7ec; box-shadow: 0 6px 18px #14293e55; }
 .fab-weapons { background: radial-gradient(circle at 35% 30%, #ffcf4d, #c78a00); border-color: #fff1c2; box-shadow: 0 6px 18px #14293e55; }
 .fab-ico { display: flex; }
-.weapons-panel { background: #fff; border-color: #e8c867; color: var(--text); box-shadow: 0 12px 40px #14293e44; }
-.weapons-panel h3 { color: #a87400; }
-.weapon { background: #f4f7fa; color: var(--text); border-color: #c7d3df; }
+html.light .weapons-panel { background: #fff; border-color: #e8c867; color: var(--text); box-shadow: 0 12px 40px #14293e44; }
+html.light .weapons-panel h3 { color: #a87400; }
+html.light .weapon { background: #f4f7fa; color: var(--text); border-color: #c7d3df; }
 .weapon .w-ico { color: #a87400; display: flex; justify-content: center; }
 .weapon .w-ico .ic { width: 26px; height: 26px; }
-.weapon .w-ship { color: #4b6a86; }
-.weapon .w-uses { color: #a87400; }
+html.light .weapon .w-ship { color: #4b6a86; }
+html.light .weapon .w-uses { color: #a87400; }
 .hud-special { color: #c78a00; text-shadow: none; display: inline-flex; }
 
 /* Fin de partie (reste sombre pour l'effet) */
@@ -499,3 +499,27 @@ input, .select { background: #fff; color: var(--text); border-color: #b8c6d4; }
 .phase-placing #board-me, .phase-waiting #board-me { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 #board-me.dragging .cell.preview { background: #2ecc71cc !important; box-shadow: inset 0 0 0 2px #1e8449; }
 #board-me.dragging .cell.preview.bad { background: #ff4d3dcc !important; box-shadow: inset 0 0 0 2px #a93226; }
+
+/* =====================================================================
+   Deux thèmes : sombre (défaut) et clair (html.light). Cases de grille claires dans les deux.
+   ===================================================================== */
+.hud-btn { display: flex; align-items: center; justify-content: center; }
+html:not(.light) #enemy-wrap { background: linear-gradient(180deg, #3a1410e6, #24100ee6); border-color: #d77a63; box-shadow: 0 8px 30px #0008, 0 0 0 1px #ff6a4a33 inset; }
+html:not(.light) #enemy-wrap .board-head h3, html:not(.light) #enemy-wrap .board-head h3 .ic { color: #ff9a7f; }
+html:not(.light) #enemy-wrap .board .lbl { color: #ffb8a6; }
+html:not(.light) #enemy-wrap .ticker { color: #ffcbbd; }
+html:not(.light) #me-wrap, html:not(.light) .phase-playing #me-wrap, html:not(.light) .phase-finished #me-wrap { background: linear-gradient(180deg, #0b3a3ae6, #082626e6); border-color: #3aa89a; box-shadow: 0 8px 30px #0008; }
+html:not(.light) .phase-playing #me-wrap, html:not(.light) .phase-finished #me-wrap { box-shadow: 0 -10px 40px #000c; }
+html:not(.light) #me-wrap .board-head h3, html:not(.light) #me-wrap .board-head h3 .ic { color: #6ff5d8; }
+html:not(.light) #me-wrap .board .lbl { color: #a6ebe1; }
+html:not(.light) .e-sum { color: #ffb8a6; }
+html:not(.light) .enemy-panel h3 { color: #ff9a7f; }
+html:not(.light) .weapon .w-ico { color: var(--warn); }
+html:not(.light) .fleet-status.tappable .ship-ico { background: #ffffff14; border-color: #ff9a7f55; }
+html:not(.light) .fleet-status .ship-ico i { background: #9fb3c8; }
+html:not(.light) .fleet-status .ship-ico.sunk i { background: #ff4d3d; }
+html:not(.light) .w-cd { background: #3a2a00; color: #ffd36b; }
+html:not(.light) .aim-bar { background: #2a2208f2; border-color: #c99a2e; }
+html:not(.light) .aim-label { color: #ffe08a; }
+html:not(.light) .status.myturn { background: #0f3d28; color: #3dfc9a; box-shadow: 0 0 0 1px #3dfc9a66; }
+.drawer-sec > .toggle { display: flex; justify-content: flex-start; align-items: center; gap: 10px; margin: 0 0 10px; width: auto; }
