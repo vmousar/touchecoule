@@ -6,11 +6,11 @@ import {
   getFirestore, doc, collection, addDoc, setDoc, getDoc, getDocs, onSnapshot, query, where, orderBy,
   runTransaction, serverTimestamp, deleteDoc,
 } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
-import { firebaseConfig } from "./firebase-config.js?v=14";
-import * as G from "./game.js?v=14";
-import { sounds, toggleMute, isMuted, unlock } from "./sounds.js?v=14";
-import { NATIONS, nation, shipInfo } from "./nations.js?v=14";
-import { shipSVG } from "./ships.js?v=14";
+import { firebaseConfig } from "./firebase-config.js?v=15";
+import * as G from "./game.js?v=15";
+import { sounds, toggleMute, isMuted, unlock } from "./sounds.js?v=15";
+import { NATIONS, nation, shipInfo } from "./nations.js?v=15";
+import { shipSVG } from "./ships.js?v=15";
 
 const $ = (id) => document.getElementById(id);
 const show = (screen) => document.querySelectorAll(".screen").forEach((s) => (s.hidden = s.id !== screen));
@@ -514,8 +514,8 @@ function impact(which, x, y, result) {
     const el = spawn(which, "boom" + (big ? " big" : ""), t.x, t.y,
       `<span class="flash"></span><span class="ring"></span><span class="smoke"></span>${particles(big ? 18 : 10, t.size * (big ? 2.6 : 1.6))}`);
     setTimeout(() => el.remove(), 1800);
-    const wrap = $(which === "enemy" ? "enemy-wrap" : "me-wrap");
-    wrap.classList.remove("shake"); void wrap.offsetWidth; wrap.classList.add("shake");
+    // Secousse sur la grille et les navires seulement : le calque et la bulle restent immobiles
+    for (const el of [$("board-" + which), $("ships-" + which)]) { el.classList.remove("shake"); void el.offsetWidth; el.classList.add("shake"); }
     if (big && navigator.vibrate) navigator.vibrate([60, 40, 120]);
     else if (navigator.vibrate) navigator.vibrate(40);
   }
