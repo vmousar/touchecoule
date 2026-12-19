@@ -1,4 +1,4 @@
-# ⚓ Touché coulé
+# ⚓ Touché Coulé
 
 Bataille navale **à deux joueurs en ligne**, chacun avec **son propre compte Gmail**, installable sur le téléphone (PWA), avec **bruitages** et **animations**.
 

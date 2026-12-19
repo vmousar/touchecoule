@@ -3,14 +3,14 @@ import {
   getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, onAuthStateChanged, signOut,
 } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
 import {
-  getFirestore, doc, collection, addDoc, setDoc, getDoc, onSnapshot, query, where, orderBy,
+  getFirestore, doc, collection, addDoc, setDoc, getDoc, getDocs, onSnapshot, query, where, orderBy,
   runTransaction, serverTimestamp, deleteDoc,
 } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
-import { firebaseConfig } from "./firebase-config.js?v=9";
-import * as G from "./game.js?v=9";
-import { sounds, toggleMute, isMuted, unlock } from "./sounds.js?v=9";
-import { NATIONS, nation, shipInfo } from "./nations.js?v=9";
-import { shipSVG } from "./ships.js?v=9";
+import { firebaseConfig } from "./firebase-config.js?v=14";
+import * as G from "./game.js?v=14";
+import { sounds, toggleMute, isMuted, unlock } from "./sounds.js?v=14";
+import { NATIONS, nation, shipInfo } from "./nations.js?v=14";
+import { shipSVG } from "./ships.js?v=14";
 
 const $ = (id) => document.getElementById(id);
 const show = (screen) => document.querySelectorAll(".screen").forEach((s) => (s.hidden = s.id !== screen));
@@ -87,10 +87,9 @@ onAuthStateChanged(auth, (user) => {
   $("account-photo").hidden = !user?.photoURL;
   if (user?.photoURL) $("account-photo").src = user.photoURL;
   // « À deux » : visible mais verrouillé tant qu'on n'est pas connecté
-  $("duo-locked").hidden = !guest;
-  $("duo-help").hidden = guest;
-  $("duo-card").classList.toggle("disabled", guest);
-  for (const id of ["btn-new", "join-code", "btn-join"]) $(id).disabled = guest;
+  $("duo-locked").hidden = true;
+  $("btn-new").classList.toggle("locked-btn", guest);
+  for (const id of ["join-code", "btn-join"]) $(id).disabled = guest;
   $("me-photo").hidden = $("menu-photo").hidden = !user?.photoURL;
   if (user?.photoURL) $("me-photo").src = $("menu-photo").src = user.photoURL;
   $("menu-name").textContent = guest ? "Invité" : user.displayName || "Joueur";
@@ -98,7 +97,7 @@ onAuthStateChanged(auth, (user) => {
   if (guest) {
     unsubList?.(); unsubList = null;
     if (new URLSearchParams(location.search).get("partie")) { toast("Connecte-toi avec Google pour rejoindre cette partie.", 5000); show("screen-lobby"); return; }
-    if (!gameId) { const saved = loadSolo(); saved ? resumeSolo(saved) : quickSolo(); }
+    if (!gameId) { loadSolo() ? goHome() : quickSolo(); }
     renderGameList();
     return;
   }
@@ -144,23 +143,79 @@ function watchMyGames() {
       const myTurn = onlineGames.find((g) => g.status === "playing" && g.turn === me.uid);
       const saved = loadSolo();
       const other = onlineGames.find((g) => g.status !== "finished");
-      if (!gameId) {
-        if (myTurn) openGame(myTurn.id);
-        else if (saved) resumeSolo(saved);
-        else if (other) openGame(other.id);
-        else quickSolo();
-      }
+      // Une partie en cours ? On montre l'accueil avec « Reprendre » en haut. Sinon on lance direct une partie.
+      if (!gameId) { if (myTurn || saved || other) goHome(); else quickSolo(); }
     }
     $("menu-dot").hidden = !onlineGames.some((g) => g.id !== gameId && g.status === "playing" && g.turn === me.uid);
     renderGameList();
   });
 }
 
+function goHome() {
+  leaveGame(); history.pushState({}, "", location.pathname); show("screen-lobby"); renderGameList();
+}
+// Miniature d'une partie : mes tirs sur la grille adverse (eau, touché, coulé)
+function miniGrid(myShots) {
+  const c = 8, g = 1, size = 10 * c + 9 * g;
+  const color = { miss: "#ffd9c2", hit: "#ff9a3d", sunk: "#ff2d2d" };
+  const map = new Map(myShots.map((s) => [G.key(s.x, s.y), s.result]));
+  const sunk = new Set(myShots.filter((s) => s.sunk).flatMap((s) => G.decodeFleet([s.sunk])[0].cells.map(([x, y]) => G.key(x, y))));
+  let r = "";
+  for (let y = 0; y < 10; y++) for (let x = 0; x < 10; x++) {
+    const k = G.key(x, y), res = sunk.has(k) ? "sunk" : map.get(k);
+    const fill = res ? color[res] : (x + y) % 2 ? "#30121a" : "#3a1519";
+    r += res === "miss"
+      ? `<rect x="${x * (c + g)}" y="${y * (c + g)}" width="${c}" height="${c}" fill="#3a1519"/><circle cx="${x * (c + g) + c / 2}" cy="${y * (c + g) + c / 2}" r="2" fill="${fill}"/>`
+      : `<rect x="${x * (c + g)}" y="${y * (c + g)}" width="${c}" height="${c}" rx="1" fill="${fill}"/>`;
+  }
+  return `<svg class="mini" viewBox="0 0 ${size} ${size}" aria-hidden="true">${r}</svg>`;
+}
+// Tirs des parties à deux (chargés à la demande pour les miniatures)
+const miniCache = new Map();
+async function onlineShots(g) {
+  const stamp = g.updatedAt?.toMillis?.() ?? 0;
+  const c = miniCache.get(g.id);
+  if (c && c.stamp === stamp) return c.shots;
+  const snap = await getDocs(collection(db, "games", g.id, "shots")).catch(() => null);
+  const list = snap ? snap.docs.map((d) => d.data()) : [];
+  miniCache.set(g.id, { stamp, shots: list });
+  return list;
+}
+
+// Gros boutons « Reprendre » : ma partie contre l'ordi et mes parties à deux non terminées (celles où c'est à moi d'abord)
+function renderResume(saved) {
+  const list = $("resume-list"); list.innerHTML = "";
+  const items = [];
+  if (saved) {
+    const n = saved.shots.filter((s) => s.by !== "cpu").length;
+    const flag = nation(saved.cpuNation).flag;
+    items.push({ mini: miniGrid(saved.shots.filter((s) => s.by === saved.uid)), ico: "🤖 " + flag, title: `Contre ${(saved.game.names?.cpu || "L'ordi").replace(/^L'/, "l'")}`, sub: saved.game.status === "placing" ? "placement de la flotte" : `${n} tirs · ${saved.game.turn === saved.uid ? "à toi de tirer" : "l'ordi vise"}`, hot: saved.game.turn === saved.uid, go: () => resumeSolo(loadSolo()) });
+  }
+  if (!me?.guest) for (const g of onlineGames.filter((g) => g.status !== "finished")) {
+    const opp = g.players.find((p) => p !== me.uid);
+    items.push({ game: g, mini: miniGrid([]), ico: "👥 " + (opp && g.nations?.[opp] ? nation(g.nations[opp]).flag : ""), title: opp ? `Contre ${firstName(g.names?.[opp])}` : "Partie à deux", sub: statusLabel(g), hot: g.status === "playing" && g.turn === me.uid, go: () => openGame(g.id) });
+  }
+  items.sort((a, b) => b.hot - a.hot);
+  for (const it of items) {
+    const b = document.createElement("button");
+    b.className = "resume-btn" + (it.hot ? " hot" : "");
+    b.innerHTML = `${it.mini}<span class="txt"><span class="ico"></span><b></b><small></small></span><span class="go">▶</span>`;
+    if (it.game && it.game.status === "playing") onlineShots(it.game).then((sh) => {
+      const m = b.querySelector(".mini"); if (m) m.outerHTML = miniGrid(sh.filter((s) => s.by === me.uid && s.result));
+    });
+    b.querySelector(".ico").textContent = it.ico;
+    b.querySelector("b").textContent = it.title;
+    b.querySelector("small").textContent = it.sub;
+    b.onclick = () => { setMenu(false); it.go(); };
+    list.append(b);
+  }
+  $("resume-card").hidden = !items.length;
+}
+
 function renderGameList() {
   const ul = $("game-list"); ul.innerHTML = "";
   const saved = loadSolo();
-  $("btn-resume").hidden = !saved || gameId === "solo";
-  $("btn-solo").classList.toggle("primary", $("btn-resume").hidden);
+  renderResume(saved);
   if (saved) {
     const li = document.createElement("li");
     const info = document.createElement("span");
@@ -201,6 +256,7 @@ function statusLabel(g) {
 }
 
 $("btn-new").onclick = async () => {
+  if (me?.guest) { $("duo-locked").hidden = false; $("duo-locked").classList.remove("pulse"); void $("duo-locked").offsetWidth; $("duo-locked").classList.add("pulse"); return; }
   const ref = await addDoc(collection(db, "games"), {
     players: [me.uid],
     names: { [me.uid]: me.displayName || "Joueur" },
@@ -217,7 +273,9 @@ $("form-join").onsubmit = (e) => {
   const id = v.match(/[?&]partie=([\w-]+)/)?.[1] || v;
   if (id) openGame(id);
 };
-$("btn-back").onclick = () => { leaveGame(); history.pushState({}, "", location.pathname); show("screen-lobby"); renderGameList(); };
+$("btn-back").onclick = () => goHome();
+// 🏠 toujours visible : la partie en cours reste sauvegardée et se reprend depuis l'accueil
+$("btn-home").onclick = () => { setMenu(false); setLayer(false); goHome(); };
 addEventListener("popstate", route);
 
 function route() {
@@ -380,7 +438,7 @@ function announce(s) {
   $("ticker").textContent = `${mine ? "🎯 Toi" : (solo ? "🤖 " : "💣 ") + firstName(game?.names?.[s.by])} → ${G.label(s.x, s.y)} : ${RESULT_TEXT[s.result]}`;
   let text = `${G.label(s.x, s.y)} : ${RESULT_TEXT[s.result]}`;
   if (s.result === "sunk") text += ` ${mine ? "Tu as coulé le" : "Il a coulé ton"} ${shipName(s.sunk?.id, s.target)}.`;
-  toast((mine ? "Ton tir " : "Son tir ") + text);
+  shotPopup(mine ? "enemy" : "me", s, text);
   addLog(s);
 }
 
@@ -391,6 +449,20 @@ function addLog(s) {
   li.querySelector("b").textContent = who;
   li.append(RESULT_TEXT[s.result] + (s.result === "sunk" ? ` (${shipName(s.sunk?.id, s.target)})` : ""));
   $("log").prepend(li);
+}
+
+// Bulle de résultat sur la grille, dans la moitié opposée à la case visée pour ne jamais la cacher
+const popTimers = {};
+function shotPopup(which, s, text) {
+  const stage = $("fx-" + which).parentElement;
+  let el = stage.querySelector(".shot-pop");
+  if (!el) { el = document.createElement("div"); el.className = "shot-pop"; stage.append(el); }
+  const icon = { miss: "💧", hit: "💥", sunk: "🔥" }[s.result];
+  el.className = `shot-pop ${s.result} ${s.y < 5 ? "low" : "high"}`;
+  el.textContent = `${icon} ${text}`;
+  void el.offsetWidth; el.classList.add("show");
+  clearTimeout(popTimers[which]);
+  popTimers[which] = setTimeout(() => el.classList.remove("show"), s.result === "sunk" ? 2600 : 1600);
 }
 
 // ---------- Effets visuels ----------
@@ -496,7 +568,7 @@ async function keepAwake(on) {
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && game?.status === "playing") keepAwake(true); });
 // Le titre de l'onglet signale quand c'est à moi de jouer
 function updateTitle(g) {
-  document.title = g?.status === "playing" && g.turn === me?.uid ? "🎯 À toi ! · Touché coulé" : "Touché coulé";
+  document.title = g?.status === "playing" && g.turn === me?.uid ? "🎯 À toi ! · Touché Coulé" : "Touché Coulé";
 }
 $("btn-settings").onclick = (e) => { e.stopPropagation(); $("settings").hidden = !$("settings").hidden; };
 document.addEventListener("click", (e) => { if (!$("settings").contains(e.target) && e.target !== $("btn-settings")) $("settings").hidden = true; });
@@ -692,12 +764,11 @@ $("btn-solo").onclick = () => {
   localStorage.setItem("tc-level", $("cpu-level").value);
   startSolo($("cpu-level").value);
 };
-$("btn-resume").onclick = () => resumeSolo(loadSolo());
 // Une seule partie contre l'ordi à la fois : on prévient avant d'écraser celle en cours
 function confirmReplace() {
-  const b = $("btn-solo");
-  if (b.dataset.confirm) { delete b.dataset.confirm; b.textContent = "⚓ Nouvelle partie contre l'ordi"; return true; }
-  b.dataset.confirm = "1"; b.textContent = "⚠️ Ta partie en cours sera remplacée : touche encore pour confirmer";
+  const b = $("btn-solo"), small = b.querySelector("small");
+  if (b.dataset.confirm) { delete b.dataset.confirm; small.textContent = "avec ou sans compte"; b.classList.remove("warn"); return true; }
+  b.dataset.confirm = "1"; b.classList.add("warn"); small.textContent = "⚠️ remplace ta partie en cours : touche encore";
   return false;
 }
 $("cpu-level").value = localStorage.getItem("tc-level") || "normal";
@@ -903,6 +974,6 @@ function renderEnemy() {
 
 $("btn-share").onclick = async () => {
   const url = $("invite-link").value;
-  if (navigator.share) { try { await navigator.share({ title: "Touché coulé", text: "Viens jouer à la bataille navale contre moi !", url }); } catch {} }
+  if (navigator.share) { try { await navigator.share({ title: "Touché Coulé", text: "Viens jouer à la bataille navale contre moi !", url }); } catch {} }
   else { await navigator.clipboard.writeText(url); toast("Lien copié !"); }
 };

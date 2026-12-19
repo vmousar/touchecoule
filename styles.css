@@ -217,3 +217,61 @@ input { flex: 1; min-width: 0; }
 #btn-resume { margin: 0 0 6px; }
 .locked { margin: 0 0 10px; padding: 10px 12px; border-radius: 12px; background: #ffcc3318; border: 1px solid #ffcc3355; color: #ffe08a; }
 .mode.disabled .btn, .mode.disabled input { opacity: .45; }
+/* Bulle de résultat de tir, sur la grille, du côté opposé à la case visée */
+.shot-pop { position: absolute; left: 50%; z-index: 6; pointer-events: none; max-width: 86%; text-align: center;
+  padding: 8px 14px; border-radius: 14px; font-weight: 700; font-size: .95rem; color: #fff;
+  background: #020a14b8; border: 1px solid #33e1ff66; backdrop-filter: blur(3px); box-shadow: 0 6px 20px #0008;
+  opacity: 0; transform: translate(-50%, 8px) scale(.95); transition: opacity .2s, transform .25s; }
+.shot-pop.high { top: 14%; }
+.shot-pop.low { bottom: 8%; }
+.shot-pop.show { opacity: 1; transform: translate(-50%, 0) scale(1); }
+.shot-pop.hit { border-color: #ff7a3d99; }
+.shot-pop.sunk { border-color: #ff3d3dcc; background: #3a0808c0; }
+.shot-pop.miss { border-color: #bfe3ff88; }
+/* ---------- Accueil : reprendre / nouvelle partie ---------- */
+.hero h2 { margin-bottom: 10px; }
+.resume-list { display: grid; gap: 8px; }
+.resume-btn { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; cursor: pointer; color: var(--text);
+  padding: 14px; border-radius: 14px; border: 1px solid #2f73a8; background: linear-gradient(90deg, #12406a, #0c2e50); font-size: 1rem; }
+.resume-btn.hot { border-color: var(--ok); box-shadow: 0 0 16px #3dfc9a44; background: linear-gradient(90deg, #135a4a, #0c2e50); }
+.resume-btn .ico { font-size: 1.8rem; }
+.resume-btn .txt { flex: 1; display: grid; }
+.resume-btn small { color: var(--muted); }
+.resume-btn .go { font-size: 1.3rem; color: var(--accent); }
+.resume-btn:active, .big-btn:active { transform: scale(.97); }
+.big-choices { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.big-btn { display: grid; justify-items: center; gap: 2px; padding: 16px 8px; border-radius: 16px; cursor: pointer; color: #02121f;
+  border: 1px solid #6ff0ff; background: linear-gradient(#4fe9ff, #1fb3e0); box-shadow: 0 0 18px #33e1ff44; font-size: 1.05rem; }
+.big-btn .ico { font-size: 2rem; }
+.big-btn small { font-size: .78rem; opacity: .8; }
+.big-btn.locked-btn { background: linear-gradient(#2a4a66, #1c3550); color: var(--text); border-color: #3a5f80; box-shadow: none; }
+.big-btn.locked-btn b::after { content: " 🔒"; }
+.big-btn.warn { background: linear-gradient(#ffd36b, #ffb020); border-color: #ffe08a; }
+.locked { margin: 10px 0 0; }
+.locked.pulse { animation: hurt .5s; }
+.more { margin-top: 12px; color: var(--muted); }
+.more summary { cursor: pointer; }
+.home { font-size: 1.35rem; }
+.resume-btn .mini { width: 74px; height: 74px; flex: none; border-radius: 6px; background: #061a30; padding: 3px; box-shadow: 0 0 0 1px #33e1ff33; }
+.resume-btn .txt .ico { font-size: 1rem; }
+/* ---------- Deux grilles bien distinctes ---------- */
+/* Zone ennemie : radar rouge/orange */
+#enemy-wrap { background: linear-gradient(#2a0f14e6, #160709e6); border-color: #b8432f; box-shadow: 0 0 0 1px #ff7a3d33 inset, 0 0 24px #ff4d3d22, 0 12px 40px #000a; }
+#enemy-wrap .board-head h3 { color: #ff9a5c; }
+#enemy-wrap .board .lbl { color: #e8a08a; }
+.enemy .cell { background: #3a1519; box-shadow: 0 0 0 1px #ff7a3d33 inset; }
+.enemy .cell:nth-child(odd) { background: #30121a; }
+.enemy.can-fire .cell.free:hover { background: #ff7a3d33; box-shadow: 0 0 0 2px #ffb070 inset; }
+.enemy .cell.miss::after { background: #ffd9c2; box-shadow: 0 0 6px #ffb070; }
+#enemy-wrap .sweep { background: conic-gradient(from 0deg at 54.5% 54.5%, #ff7a3d00 0deg, #ff7a3d00 300deg, #ff7a3d66 355deg, #ff7a3d00 360deg); }
+#enemy-wrap .ticker { color: #e8a08a; }
+/* Ma flotte : mer bleu-vert */
+#me-wrap { background: linear-gradient(#073a46f2, #04232cf2); border-color: #2fb8a8; box-shadow: 0 0 0 1px #3dfcd033 inset, 0 0 24px #2fb8a822, 0 12px 40px #000a; }
+#me-wrap .board-head h3 { color: #6ff5d8; }
+#me-wrap .board .lbl { color: #8fd6c8; }
+.mine .cell { background: #0b5160; box-shadow: 0 0 0 1px #3dfcd022 inset; }
+.mine .cell:nth-child(odd) { background: #0a4856; }
+.mine .cell.ship:not(.onship) { background: #0b5160; }
+.fab-fleet { background: radial-gradient(circle at 35% 30%, #2fb8a8, #0a4856); border-color: #6ff5d8; box-shadow: 0 6px 20px #000a, 0 0 18px #2fb8a855; }
+/* miniatures de l'accueil = zone ennemie */
+.resume-btn .mini { background: #1a0a0d; box-shadow: 0 0 0 1px #ff7a3d55; }

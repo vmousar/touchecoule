@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Touché coulé</title>
+  <title>Touché Coulé</title>
   <meta name="description" content="Bataille navale à deux joueurs, en ligne, avec des animations.">
   <meta name="theme-color" content="#0b2540">
   <link rel="manifest" href="manifest.webmanifest">
@@ -11,14 +11,15 @@
   <link rel="apple-touch-icon" href="icons/icon-192.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <link rel="stylesheet" href="styles.css?v=9">
-  <script type="module" src="app.js?v=9"></script>
+  <link rel="stylesheet" href="styles.css?v=14">
+  <script type="module" src="app.js?v=14"></script>
 </head>
 <body>
   <header class="topbar">
     <div class="brand">
       <button id="btn-menu" class="icon-btn burger" aria-label="Menu">☰<span id="menu-dot" class="dot" hidden></span></button>
-      <h1>⚓ Touché coulé</h1>
+      <button id="btn-home" class="icon-btn home" aria-label="Accueil" title="Accueil">🏠</button>
+      <h1>⚓ Touché Coulé</h1>
     </div>
     <div class="topbar-actions">
       <button id="btn-mute" class="icon-btn" title="Couper / remettre le son" aria-label="Son">🔊</button>
@@ -36,6 +37,12 @@
 
     <!-- Accueil -->
     <section id="screen-lobby" class="screen" hidden>
+      <!-- Reprendre -->
+      <div id="resume-card" class="card hero" hidden>
+        <h2>▶️ Reprendre</h2>
+        <div id="resume-list" class="resume-list"></div>
+      </div>
+
       <!-- Compte -->
       <div id="account-guest" class="card account" hidden>
         <div class="account-text">
@@ -53,32 +60,29 @@
         <button id="btn-logout2" class="link-btn">Déconnexion</button>
       </div>
 
-      <!-- Contre l'ordi -->
-      <div class="card mode">
-        <h2>🤖 Contre l'ordi</h2>
-        <p class="muted">Disponible avec ou sans compte.</p>
-        <button id="btn-resume" class="btn primary" hidden>▶️ Reprendre ma partie en cours</button>
-        <div class="row">
-          <label class="nation-pick">Niveau :
-            <select id="cpu-level" class="select">
-              <option value="facile">Facile</option>
-              <option value="normal" selected>Normal</option>
-              <option value="difficile">Difficile</option>
-            </select>
-          </label>
-          <label class="nation-pick">Nation de l'ordi : <select id="cpu-nation" class="select"></select></label>
+      <!-- Nouvelle partie -->
+      <div class="card hero">
+        <h2>➕ Nouvelle partie</h2>
+        <div class="big-choices">
+          <button id="btn-solo" class="big-btn"><span class="ico">🤖</span><b>Contre l'ordi</b><small>avec ou sans compte</small></button>
+          <button id="btn-new" class="big-btn"><span class="ico">👥</span><b>À deux</b><small>j'invite un ami</small></button>
         </div>
-        <button id="btn-solo" class="btn primary">⚓ Nouvelle partie contre l'ordi</button>
-      </div>
-
-      <!-- À deux -->
-      <div id="duo-card" class="card mode">
-        <h2>👥 À deux</h2>
-        <p id="duo-locked" class="locked" hidden>🔒 Connecte-toi avec Google (en haut) pour créer ou rejoindre une partie à deux. Chaque joueur utilise son propre compte Gmail.</p>
-        <p id="duo-help" class="muted" hidden>Crée une partie et envoie le lien à ton adversaire, ou colle le lien qu'il t'a envoyé.</p>
-        <button id="btn-new" class="btn primary">➕ Créer une partie et inviter</button>
+        <p id="duo-locked" class="locked" hidden>🔒 Pour jouer à deux, connecte-toi avec Google (en haut). Chaque joueur utilise son propre compte Gmail.</p>
+        <details class="more">
+          <summary>⚙️ Réglages contre l'ordi</summary>
+          <div class="row">
+            <label class="nation-pick">Niveau :
+              <select id="cpu-level" class="select">
+                <option value="facile">Facile</option>
+                <option value="normal" selected>Normal</option>
+                <option value="difficile">Difficile</option>
+              </select>
+            </label>
+            <label class="nation-pick">Nation de l'ordi : <select id="cpu-nation" class="select"></select></label>
+          </div>
+        </details>
         <form id="form-join" class="join">
-          <input id="join-code" placeholder="Lien ou code d'invitation" autocomplete="off" required>
+          <input id="join-code" placeholder="J'ai reçu un lien : colle-le ici" autocomplete="off" required>
           <button id="btn-join" class="btn">Rejoindre</button>
         </form>
       </div>
@@ -87,7 +91,7 @@
     <!-- Partie -->
     <section id="screen-game" class="screen" hidden>
       <div class="hud">
-        <button id="btn-back" class="hud-btn" aria-label="Mes parties">←</button>
+        <button id="btn-back" class="hud-btn" aria-label="Accueil" title="Accueil">🏠</button>
         <div class="hud-mid">
           <div class="versus"><span id="vs-me"></span><b>VS</b><span id="vs-opp">…</span></div>
           <p id="status" class="status">Chargement…</p>
