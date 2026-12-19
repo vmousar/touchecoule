@@ -1,5 +1,5 @@
 // Service worker : l'app s'ouvre même sans réseau (le jeu en ligne, lui, a besoin d'Internet).
-const VERSION = "tc-v29";
+const VERSION = "tc-v31";
 const SHELL = [
   "./", "index.html", "styles.css", "app.js", "game.js", "sounds.js", "nations.js", "ships.js", "firebase-config.js",
   "icons.js", "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png",
@@ -30,4 +30,15 @@ self.addEventListener("fetch", (e) => {
       return res;
     }).catch(() => caches.match(e.request, { ignoreSearch: true }).then((r) => r || caches.match("index.html"))));
   }
+});
+
+// Toucher une notification « à toi de jouer » ouvre la partie
+self.addEventListener("notificationclick", (e) => {
+  e.notification.close();
+  const url = new URL(e.notification.data?.url || "./", self.registration.scope).href;
+  e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((list) => {
+    const c = list[0];
+    if (c) { c.navigate(url); return c.focus(); }
+    return self.clients.openWindow(url);
+  }));
 });

@@ -536,3 +536,14 @@ html:not(.light) .status.myturn { background: #0f3d28; color: #3dfc9a; box-shado
 
 /* Coordonnées en italique */
 .board .lbl { font-style: italic; font-weight: 700; }
+
+/* Pastilles « à toi de jouer » et abandon */
+.icon-btn { position: relative; }
+.nav-badge { position: absolute; top: -3px; right: -6px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; background: #ff4d3d; color: #fff; font-size: .7rem; font-weight: 800; display: flex; align-items: center; justify-content: center; box-shadow: 0 0 0 2px var(--bg, #030d18); animation: navpulse 1.6s infinite; }
+.nav-badge[hidden] { display: none; }
+@keyframes navpulse { 50% { transform: scale(1.15); } }
+.game-list li.hot { background: #ff4d3d1f; border-radius: 10px; padding-left: 8px; box-shadow: inset 3px 0 0 #ff4d3d; }
+.btn.danger { width: 100%; margin-top: 10px; background: transparent; color: #ff6b5a; border-color: #ff6b5a88; }
+.btn.danger.armed, .link-btn.armed { background: #c0392b; color: #fff; border-color: #c0392b; }
+html.light .btn.danger { color: #c0392b; border-color: #c0392b88; }
+.toast.tap { cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }

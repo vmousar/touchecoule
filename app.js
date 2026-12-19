@@ -6,12 +6,12 @@ import {
   getFirestore, doc, collection, addDoc, setDoc, getDoc, getDocs, onSnapshot, query, where, orderBy,
   runTransaction, serverTimestamp, deleteDoc, updateDoc, writeBatch,
 } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
-import { firebaseConfig } from "./firebase-config.js?v=30";
-import * as G from "./game.js?v=30";
-import { sounds, isMuted, setMuted, getVolume, setVolume, unlock } from "./sounds.js?v=30";
-import { NATIONS, nation, shipInfo } from "./nations.js?v=30";
-import { shipSVG } from "./ships.js?v=30";
-import { icon, hydrateIcons } from "./icons.js?v=30";
+import { firebaseConfig } from "./firebase-config.js?v=32";
+import * as G from "./game.js?v=32";
+import { sounds, isMuted, setMuted, getVolume, setVolume, unlock } from "./sounds.js?v=32";
+import { NATIONS, nation, shipInfo } from "./nations.js?v=32";
+import { shipSVG } from "./ships.js?v=32";
+import { icon, hydrateIcons } from "./icons.js?v=32";
 hydrateIcons();
 
 const $ = (id) => document.getElementById(id);
@@ -48,8 +48,10 @@ refreshSound();
 document.addEventListener("pointerdown", unlock, { once: true });
 
 let toastTimer;
-function toast(msg, ms = 2500) {
+function toast(msg, ms = 2500, onTap = null) {
   const t = $("toast"); t.textContent = msg; t.hidden = false;
+  t.onclick = onTap ? () => { t.hidden = true; onTap(); } : null;
+  t.classList.toggle("tap", !!onTap);
   clearTimeout(toastTimer); toastTimer = setTimeout(() => (t.hidden = true), ms);
 }
 
@@ -185,10 +187,89 @@ function watchMyGames() {
       // Une partie en cours ? On montre l'accueil avec « Reprendre » en haut. Sinon on lance direct une partie.
       if (!gameId) { if (myTurn || saved || other) goHome(); else quickSolo(); }
     }
-    $("menu-dot").hidden = !onlineGames.some((g) => g.id !== gameId && g.status === "playing" && g.turn === me.uid);
+    notifyTurns();
     renderGameList();
   });
 }
+
+// ---------- Notifications : c'est à moi de jouer dans une autre partie ----------
+const needsMe = (g) => (g.status === "playing" && g.turn === me.uid) || (g.status === "placing" && !g.ready?.[me.uid]);
+let knownTurns = null;
+// Parties à deux non ouvertes : on continue à répondre aux tirs de l'adversaire en arrière-plan,
+// sinon il resterait bloqué tant que je n'ouvre pas la partie.
+const bg = new Map();
+function syncBackground() {
+  const want = new Set(onlineGames.filter((g) => g.status === "playing" && g.id !== gameId).map((g) => g.id));
+  for (const [id, b] of bg) if (!want.has(id) || me?.guest) { b.unsub?.(); bg.delete(id); }
+  if (me?.guest) return;
+  for (const id of want) {
+    if (bg.has(id)) continue;
+    const b = { fleet: null, shots: [], resolving: new Set(), unsub: null };
+    bg.set(id, b);
+    getDoc(doc(db, "games", id, "boards", me.uid)).then((snap) => {
+      if (bg.get(id) !== b || !snap.exists()) return;
+      b.fleet = G.decodeFleet(snap.data().ships);
+      b.unsub = onSnapshot(query(collection(db, "games", id, "shots"), orderBy("createdAt")), (qs) => {
+        b.shots = qs.docs.map((d) => ({ id: d.id, ...d.data() }));
+        if (bg.get(id) === b && id !== gameId) resolveIncoming(id, b.fleet, b.shots, b.resolving);
+      });
+    }).catch(() => {});
+  }
+}
+function notifyTurns() {
+  syncBackground();
+  const waiting = onlineGames.filter((g) => g.id !== gameId && needsMe(g));
+  const n = waiting.length;
+  for (const id of ["menu-dot", "home-dot"]) { $(id).hidden = !n; $(id).textContent = n; }
+  const inGame = game?.status === "playing" && game.turn === me.uid;
+  document.title = n && !inGame ? `(${n}) À toi ! · Touché Coulé` : document.title;
+  const ids = new Set(waiting.map((g) => g.id));
+  if (knownTurns) {
+    const fresh = waiting.filter((g) => !knownTurns.has(g.id));
+    if (fresh.length) {
+      const g = fresh[0], opp = g.players.find((p) => p !== me.uid);
+      sounds.yourTurn(); navigator.vibrate?.([60, 40, 60]);
+      toast(`🎯 À toi de jouer contre ${firstName(g.names?.[opp])} ! Touche ici pour y aller`, 5000, () => openGame(g.id));
+      systemNotify(`À toi de jouer contre ${firstName(g.names?.[opp])} !`, g.id);
+    }
+  }
+  knownTurns = ids;
+}
+/** Notification du système quand l'appli est en arrière-plan (si autorisée). */
+async function systemNotify(body, id) {
+  if (!document.hidden || !("Notification" in window) || Notification.permission !== "granted" || localStorage.getItem("tc-notif") === "0") return;
+  try { const reg = await navigator.serviceWorker?.ready; await reg?.showNotification("Touché Coulé", { body, tag: "tour-" + id, data: { url: `${location.pathname}?partie=${id}` }, icon: "icons/icon-192.png" }); } catch {}
+}
+
+// ---------- Abandon ----------
+let abandonArmed = null;
+async function abandonGame(g, id) {
+  const opp = g.players.find((p) => p !== me.uid);
+  if (id === "solo") { clearTimeout(cpuTimer); soloUpdate({ status: "finished", winner: "cpu", turn: null, abandoned: me.uid }); return; }
+  try {
+    if (!opp) await deleteDoc(doc(db, "games", id)); // personne n'a encore rejoint : on supprime l'invitation
+    else await updateDoc(doc(db, "games", id), { status: "finished", winner: opp, turn: null, abandoned: me.uid, updatedAt: serverTimestamp() });
+    if (!opp && gameId === id) goHome();
+  } catch (e) { toast("Abandon impossible : " + e.code); }
+}
+/** Deux appuis pour confirmer (évite un abandon par erreur). */
+function confirmAbandon(btn, run) {
+  if (abandonArmed === btn) { abandonArmed = null; btn.classList.remove("armed"); run(); return; }
+  abandonArmed = btn; const old = btn.textContent;
+  btn.textContent = "Touche encore pour confirmer l'abandon"; btn.classList.add("armed");
+  setTimeout(() => { if (abandonArmed === btn) { abandonArmed = null; btn.textContent = old; btn.classList.remove("armed"); } }, 3500);
+}
+// Notifications du système (quand l'appli est ouverte en arrière-plan)
+function refreshNotif() { document.querySelectorAll(".chk-notif").forEach((c) => (c.checked = "Notification" in window && Notification.permission === "granted" && localStorage.getItem("tc-notif") !== "0")); }
+document.querySelectorAll(".chk-notif").forEach((c) => (c.onchange = async (e) => {
+  if (!("Notification" in window)) { toast("Sur iPhone, ajoute d'abord l'appli à l'écran d'accueil pour les notifications.", 5000); refreshNotif(); return; }
+  if (e.target.checked) { const r = await Notification.requestPermission(); localStorage.setItem("tc-notif", "1"); if (r !== "granted") toast("Notifications refusées : à réactiver dans les réglages du téléphone.", 5000); }
+  else localStorage.setItem("tc-notif", "0");
+  refreshNotif();
+}));
+refreshNotif();
+
+$("btn-abandon").onclick = (e) => { e.stopPropagation(); confirmAbandon($("btn-abandon"), () => { $("settings").hidden = true; abandonGame(game, gameId); }); };
 
 function goHome() {
   leaveGame(); history.pushState({}, "", location.pathname); show("screen-lobby"); renderGameList();
@@ -270,7 +351,7 @@ function renderGameList() {
   }
   if (me?.guest) { if (!saved) ul.innerHTML = '<li class="muted">Aucune partie en cours.</li>'; return; }
   if (!onlineGames.length && !saved) { ul.innerHTML = '<li class="muted">Aucune partie pour l\'instant.</li>'; return; }
-  for (const g of onlineGames) {
+  for (const g of [...onlineGames].sort((a, b) => needsMe(b) - needsMe(a))) {
     const opp = g.players.find((p) => p !== me.uid);
     const li = document.createElement("li");
     const info = document.createElement("span");
@@ -278,8 +359,15 @@ function renderGameList() {
     const open = document.createElement("button");
     open.className = "btn"; open.textContent = "Ouvrir";
     open.onclick = () => { setMenu(false); openGame(g.id); };
+    if (needsMe(g)) { li.classList.add("hot"); open.classList.add("primary"); }
     li.append(info, open);
-    if (g.players[0] === me.uid && g.status !== "playing") {
+    if (g.status === "playing" || (g.status === "placing")) {
+      const ab = document.createElement("button");
+      ab.className = "link-btn"; ab.textContent = "Abandonner";
+      ab.onclick = (e) => { e.stopPropagation(); confirmAbandon(ab, () => abandonGame(g, g.id)); };
+      li.append(ab);
+    }
+    if (g.players[0] === me.uid && g.status !== "playing" && g.status !== "placing") {
       const del = document.createElement("button");
       del.className = "link-btn"; del.textContent = "Supprimer";
       del.onclick = () => deleteDoc(doc(db, "games", g.id));
@@ -290,7 +378,8 @@ function renderGameList() {
 }
 function statusLabel(g) {
   if (g.status === "waiting") return "invitation envoyée";
-  if (g.status === "placing") return "placement des navires";
+  if (g.status === "placing") return g.ready?.[me.uid] ? "l'adversaire place ses navires" : "à toi de placer tes navires !";
+  if (g.status === "finished" && g.abandoned) return g.abandoned === me.uid ? "abandonnée" : "gagnée (abandon) 🏆";
   if (g.status === "playing") return g.turn === me.uid ? "à toi de jouer !" : "au tour de l'adversaire";
   return g.winner === me.uid ? "gagnée 🏆" : "perdue";
 }
@@ -350,6 +439,7 @@ let lastStatus = null, lastTurn = null, prevJam = null;
 function leaveGame() {
   hideEnd?.();
   unsubGame?.(); unsubShots?.(); unsubGame = unsubShots = null;
+  setTimeout(() => { if (me && !me.guest) notifyTurns(); });
   clearTimeout(cpuTimer); solo = null;
   clearTimeout(layerTimer); autoLayerOpen = false;
   gameId = game = myFleet = oppFleet = null; shots = [];
@@ -650,7 +740,9 @@ function showEnd(g) {
   setLayer(false); $("weapons-panel").hidden = true;
   $("end-emoji").innerHTML = icon(win ? "trophy" : "waves");
   $("end-title").textContent = win ? "Victoire !" : "Défaite…";
-  $("end-sub").textContent = win
+  $("end-sub").textContent = g.abandoned
+    ? (g.abandoned === me.uid ? "Tu as abandonné la partie." : `${firstName(g.names?.[opp])} a abandonné. La victoire est pour toi !`)
+    : win
     ? `Tu as coulé toute la flotte ${nation(nationOf(opp)).flag} de ${firstName(g.names?.[opp])}.`
     : `${firstName(g.names?.[opp])} a envoyé ta flotte ${nation(nationOf(me.uid)).flag} par le fond.`;
   const mineShots = [...cellMarks(shots.filter((s) => s.by === me.uid)).values()].filter((s) => !s.trail);
@@ -738,6 +830,9 @@ document.addEventListener("visibilitychange", () => { if (document.visibilitySta
 // Le titre de l'onglet signale quand c'est à moi de jouer
 function updateTitle(g) {
   document.title = g?.status === "playing" && g.turn === me?.uid ? "🎯 À toi ! · Touché Coulé" : "Touché Coulé";
+  $("btn-abandon").hidden = !(g && (g.status === "playing" || g.status === "placing" || (g.status === "waiting" && !solo)));
+  $("btn-abandon").textContent = g?.status === "waiting" ? "🗑️ Annuler l'invitation" : "🏳️ Abandonner la partie";
+  if (onlineGames?.length && me && !me.guest) notifyTurns();
 }
 $("btn-settings").onclick = (e) => { e.stopPropagation(); $("settings").hidden = !$("settings").hidden; };
 document.addEventListener("click", (e) => { if (!$("settings").contains(e.target) && e.target !== $("btn-settings")) $("settings").hidden = true; });
@@ -760,6 +855,10 @@ function fleetStatus(el, sunkIds, owner) {
 function resolvePending() {
   if (solo) return;
   if (!game || game.status !== "playing" || !myFleet) return;
+  resolveIncoming(gameId, myFleet, shots, resolving);
+}
+/** Résout les tirs reçus dans une partie (ouverte ou en arrière-plan). */
+function resolveIncoming(gameId, myFleet, shots, resolving) {
   const incoming = shots.filter((s) => s.target === me.uid);
   const groups = new Map();
   for (const s of incoming) if (s.result == null) { const g = s.group || s.id; if (!groups.has(g)) groups.set(g, []); groups.get(g).push(s); }

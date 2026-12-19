@@ -12,14 +12,14 @@
   <link rel="apple-touch-icon" href="icons/icon-192.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <link rel="stylesheet" href="styles.css?v=30">
-  <script type="module" src="app.js?v=30"></script>
+  <link rel="stylesheet" href="styles.css?v=32">
+  <script type="module" src="app.js?v=32"></script>
 </head>
 <body>
   <header class="topbar">
     <div class="brand">
-      <button id="btn-menu" class="icon-btn burger" aria-label="Menu"><i data-i="menu"></i><span id="menu-dot" class="dot" hidden></span></button>
-      <button id="btn-home" class="icon-btn home" aria-label="Accueil" title="Accueil"><i data-i="home"></i></button>
+      <button id="btn-menu" class="icon-btn burger" aria-label="Menu"><i data-i="menu"></i><span id="menu-dot" class="nav-badge" hidden></span></button>
+      <button id="btn-home" class="icon-btn home" aria-label="Accueil" title="Accueil"><i data-i="home"></i><span id="home-dot" class="nav-badge" hidden></span></button>
       <h1><i data-i="anchor"></i> Touché Coulé</h1>
     </div>
     <div class="topbar-actions">
@@ -115,6 +115,8 @@
             <label class="toggle"><input type="checkbox" class="chk-sound"> <i data-i="sound"></i> Son</label>
             <input type="range" class="vol" min="0" max="1" step="0.05" aria-label="Volume">
           </div>
+          <label class="toggle"><input type="checkbox" class="chk-notif"> 🔔 Notifications quand c'est mon tour</label>
+          <button id="btn-abandon" class="btn danger" hidden>🏳️ Abandonner la partie</button>
         </div>
       </div>
 
@@ -224,6 +226,7 @@
     <section class="drawer-sec">
       <h3><i data-i="settings"></i> Paramètres</h3>
       <label class="toggle"><input type="checkbox" class="chk-light"> ☀️ Thème clair</label>
+      <label class="toggle"><input type="checkbox" class="chk-notif"> 🔔 Notifications quand c'est mon tour</label>
       <div class="sound-set">
             <label class="toggle"><input type="checkbox" class="chk-sound"> <i data-i="sound"></i> Son</label>
             <input type="range" class="vol" min="0" max="1" step="0.05" aria-label="Volume">
