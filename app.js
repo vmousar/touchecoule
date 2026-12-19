@@ -4,13 +4,13 @@ import {
 } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
 import {
   getFirestore, doc, collection, addDoc, setDoc, getDoc, getDocs, onSnapshot, query, where, orderBy,
-  runTransaction, serverTimestamp, deleteDoc,
+  runTransaction, serverTimestamp, deleteDoc, updateDoc, writeBatch,
 } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
-import { firebaseConfig } from "./firebase-config.js?v=15";
-import * as G from "./game.js?v=15";
-import { sounds, toggleMute, isMuted, unlock } from "./sounds.js?v=15";
-import { NATIONS, nation, shipInfo } from "./nations.js?v=15";
-import { shipSVG } from "./ships.js?v=15";
+import { firebaseConfig } from "./firebase-config.js?v=19";
+import * as G from "./game.js?v=19";
+import { sounds, isMuted, setMuted, getVolume, setVolume, unlock } from "./sounds.js?v=19";
+import { NATIONS, nation, shipInfo } from "./nations.js?v=19";
+import { shipSVG } from "./ships.js?v=19";
 
 const $ = (id) => document.getElementById(id);
 const show = (screen) => document.querySelectorAll(".screen").forEach((s) => (s.hidden = s.id !== screen));
@@ -34,9 +34,15 @@ addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); installProm
 $("btn-install").onclick = async () => { if (!installPrompt) return; installPrompt.prompt(); installPrompt = null; $("btn-install").hidden = true; };
 
 // ---------- Son ----------
-const refreshMute = () => ($("btn-mute").textContent = isMuted() ? "🔇" : "🔊");
-refreshMute();
-$("btn-mute").onclick = () => { toggleMute(); refreshMute(); };
+// Réglages du son (dans ☰ et ⚙️) : activer/couper et volume
+function refreshSound() {
+  document.querySelectorAll(".chk-sound").forEach((c) => (c.checked = !isMuted()));
+  document.querySelectorAll(".vol").forEach((v) => { v.value = getVolume(); v.disabled = isMuted(); });
+}
+document.querySelectorAll(".chk-sound").forEach((c) => (c.onchange = () => { setMuted(!c.checked); refreshSound(); if (c.checked) { unlock(); sounds.place(); } }));
+document.querySelectorAll(".vol").forEach((v) => (v.oninput = () => { setVolume(Number(v.value)); refreshSound(); }));
+document.querySelectorAll(".vol").forEach((v) => (v.onchange = () => { unlock(); sounds.hit(); }));
+refreshSound();
 document.addEventListener("pointerdown", unlock, { once: true });
 
 let toastTimer;
@@ -158,14 +164,15 @@ function goHome() {
 function miniGrid(myShots) {
   const c = 8, g = 1, size = 10 * c + 9 * g;
   const color = { miss: "#ffd9c2", hit: "#ff9a3d", sunk: "#ff2d2d" };
-  const map = new Map(myShots.map((s) => [G.key(s.x, s.y), s.result]));
+  const marks = cellMarks(myShots.filter((s) => s.result != null));
+  const map = new Map([...marks].map(([k, s]) => [k, s.result]));
   const sunk = new Set(myShots.filter((s) => s.sunk).flatMap((s) => G.decodeFleet([s.sunk])[0].cells.map(([x, y]) => G.key(x, y))));
   let r = "";
   for (let y = 0; y < 10; y++) for (let x = 0; x < 10; x++) {
     const k = G.key(x, y), res = sunk.has(k) ? "sunk" : map.get(k);
-    const fill = res ? color[res] : (x + y) % 2 ? "#30121a" : "#3a1519";
+    const fill = res ? color[res] : (x + y) % 2 ? "#713429" : "#7d3a30";
     r += res === "miss"
-      ? `<rect x="${x * (c + g)}" y="${y * (c + g)}" width="${c}" height="${c}" fill="#3a1519"/><circle cx="${x * (c + g) + c / 2}" cy="${y * (c + g) + c / 2}" r="2" fill="${fill}"/>`
+      ? `<rect x="${x * (c + g)}" y="${y * (c + g)}" width="${c}" height="${c}" fill="#7d3a30"/><circle cx="${x * (c + g) + c / 2}" cy="${y * (c + g) + c / 2}" r="2" fill="${fill}"/>`
       : `<rect x="${x * (c + g)}" y="${y * (c + g)}" width="${c}" height="${c}" rx="1" fill="${fill}"/>`;
   }
   return `<svg class="mini" viewBox="0 0 ${size} ${size}" aria-hidden="true">${r}</svg>`;
@@ -263,6 +270,7 @@ $("btn-new").onclick = async () => {
     nations: { [me.uid]: myNation },
     photos: { [me.uid]: me.photoURL || "" },
     status: "waiting", ready: {}, turn: null, winner: null,
+    special: specialOn(), weapons: specialOn() ? { [me.uid]: G.initialWeapons() } : {}, jam: null, bonus: null,
     createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
   });
   openGame(ref.id);
@@ -290,9 +298,10 @@ let gameId = null, game = null, shots = [], myFleet = null, oppFleet = null;
 let unsubGame = null, unsubShots = null;
 let seenResults = new Set(), resolving = new Set(), firstShotsLoad = true;
 let placing = [], selected = G.FLEET[0].id, horizontal = true, hoverCell = null;
-let lastStatus = null, lastTurn = null;
+let lastStatus = null, lastTurn = null, prevJam = null;
 
 function leaveGame() {
+  hideEnd?.();
   unsubGame?.(); unsubShots?.(); unsubGame = unsubShots = null;
   clearTimeout(cpuTimer); solo = null;
   clearTimeout(layerTimer); autoLayerOpen = false;
@@ -339,6 +348,7 @@ async function joinGame(ref) {
       [`names.${me.uid}`]: me.displayName || "Joueur",
       [`nations.${me.uid}`]: myNation,
       [`photos.${me.uid}`]: me.photoURL || "",
+      ...(g.special ? { [`weapons.${me.uid}`]: G.initialWeapons() } : {}),
       status: "placing", updatedAt: serverTimestamp(),
     });
   });
@@ -389,6 +399,7 @@ function onGame(g) {
     st.textContent = g.winner === me.uid ? "🏆 Victoire ! Tu as coulé toute sa flotte." : "💥 Défaite… ta flotte est au fond de l'eau.";
     if (prevStatus && prevStatus !== "finished") {
       (g.winner === me.uid ? sounds.win : sounds.lose)();
+      clearTimeout(endTimer); endTimer = setTimeout(() => showEnd(g), 2600);
     }
     loadOpponentFleet();
   }
@@ -396,6 +407,10 @@ function onGame(g) {
   if (g.status === "playing" && g.turn === me.uid && (prevTurn !== me.uid || prevStatus !== "playing") && prevStatus) {
     if (prevStatus !== "playing" || prevTurn) setTimeout(sounds.yourTurn, 900);
   }
+  if (g.turn !== me.uid || prevTurn !== me.uid) { usedSpecial = false; }
+  if (prevStatus && g.jam === me.uid && prevJam !== me.uid && solo == null) toast("📡 Tu es brouillé : tu passeras ton prochain tour", 3500);
+  prevJam = g.jam;
+  $("hud-special").hidden = !g.special;
   autoFleetLayer(g, prevStatus, prevTurn);
   updateTitle(g);
   keepAwake(g.status === "playing");
@@ -414,7 +429,11 @@ async function loadOpponentFleet() {
 function onShots(snap) {
   const known = new Set(shots.map((s) => s.id));
   shots = snap.docs.map((d) => ({ id: d.id, ...d.data({ serverTimestamps: "estimate" }) }));
-  if (!firstShotsLoad) for (const s of shots) if (!known.has(s.id) && s.target === me.uid && s.result == null) { sounds.fire(); setTimeout(() => torpedo("me", s.x, s.y)); }
+  if (!firstShotsLoad) {
+    const fresh = shots.filter((s) => !known.has(s.id) && s.target === me.uid && s.result == null);
+    const byGroup = new Map(); for (const s of fresh) { const g = s.group || s.id; if (!byGroup.has(g)) byGroup.set(g, []); byGroup.get(g).push(s); }
+    for (const list of byGroup.values()) setTimeout(() => launchFx("me", list));
+  }
   for (const s of shots) {
     if (s.result == null || seenResults.has(s.id)) continue;
     seenResults.add(s.id);
@@ -427,19 +446,48 @@ function onShots(snap) {
 }
 
 const RESULT_TEXT = { miss: "à l'eau", hit: "touché !", sunk: "touché, coulé !" };
+/** Cases marquées par une liste de tirs : la torpille ligne révèle l'eau qu'elle a traversée, le sonar ne marque rien. */
+function cellMarks(list) {
+  const m = new Map();
+  for (const s of list) {
+    if (s.kind === "sonar") continue;
+    if (s.kind === "line" && s.result != null) for (let i = 0; i < s.x; i++) { const k = G.key(i, s.y); if (!m.has(k)) m.set(k, { ...s, x: i, result: "miss", trail: true }); }
+    m.set(G.key(s.x, s.y), s);
+  }
+  return m;
+}
 function shipName(id, owner) { return id ? shipInfo(nationOf(owner), id).label : "navire"; }
 
 function announce(s) {
   const mine = s.by === me.uid;
+  if (s.kind === "sonar") {
+    sounds.sonar();
+    sonarPing(mine ? "enemy" : "me", s.x, s.y);
+    const t = `🔍 Sonar autour de ${G.label(s.x, s.y)} : ${s.count ? `${s.count} case${s.count > 1 ? "s" : ""} de navire` : "rien"}`;
+    $("ticker").textContent = (mine ? "Toi · " : firstName(game?.names?.[s.by]) + " · ") + t;
+    shotPopup(mine ? "enemy" : "me", { ...s, result: "sonar" }, t.slice(3));
+    addLog(s);
+    return;
+  }
   ({ miss: sounds.miss, hit: sounds.hit, sunk: sounds.sunk })[s.result]();
   if (s.result === "sunk" && s.sunk) sinkingAt.set(`${s.target}:${s.sunk.id}`, performance.now() + 350);
   impact(mine ? "enemy" : "me", s.x, s.y, s.result);
   if (!mine && s.result !== "miss") { const f = $("fab-fleet"); f.classList.remove("hurt"); void f.offsetWidth; f.classList.add("hurt"); }
   $("ticker").textContent = `${mine ? "🎯 Toi" : (solo ? "🤖 " : "💣 ") + firstName(game?.names?.[s.by])} → ${G.label(s.x, s.y)} : ${RESULT_TEXT[s.result]}`;
   let text = `${G.label(s.x, s.y)} : ${RESULT_TEXT[s.result]}`;
+  if (s.kind === "line") text = `Torpille ligne ${s.y + 1} → ${text}`;
   if (s.result === "sunk") text += ` ${mine ? "Tu as coulé le" : "Il a coulé ton"} ${shipName(s.sunk?.id, s.target)}.`;
   shotPopup(mine ? "enemy" : "me", s, text);
   addLog(s);
+  // En mode spécial, un navire coulé emporte son arme
+  if (s.result === "sunk" && s.sunk && game?.special) {
+    const w = G.WEAPONS.find((w) => w.slot === s.sunk.id);
+    if (w && (game.weapons?.[s.target]?.[w.id] ?? 0) > 0) {
+      setTimeout(() => toast(s.target === me.uid
+        ? `⚠️ Arme perdue : ${w.icon} ${w.name} (ton ${shipName(s.sunk.id, s.target)} a coulé)`
+        : `💪 L'ennemi perd son arme ${w.icon} ${w.name}`, 3500), 1300);
+    }
+  }
 }
 
 function addLog(s) {
@@ -447,7 +495,8 @@ function addLog(s) {
   const who = s.by === me.uid ? "Toi" : firstName(game?.names?.[s.by]);
   li.innerHTML = `<b></b> → ${G.label(s.x, s.y)} : `;
   li.querySelector("b").textContent = who;
-  li.append(RESULT_TEXT[s.result] + (s.result === "sunk" ? ` (${shipName(s.sunk?.id, s.target)})` : ""));
+  if (s.kind === "sonar") li.append(`🔍 sonar, ${s.count} case(s) de navire`);
+  else li.append((s.kind === "line" ? "➡️ " : "") + RESULT_TEXT[s.result] + (s.result === "sunk" ? ` (${shipName(s.sunk?.id, s.target)})` : ""));
   $("log").prepend(li);
 }
 
@@ -457,7 +506,7 @@ function shotPopup(which, s, text) {
   const stage = $("fx-" + which).parentElement;
   let el = stage.querySelector(".shot-pop");
   if (!el) { el = document.createElement("div"); el.className = "shot-pop"; stage.append(el); }
-  const icon = { miss: "💧", hit: "💥", sunk: "🔥" }[s.result];
+  const icon = { miss: "💧", hit: "💥", sunk: "🔥", sonar: "🔍" }[s.result];
   el.className = `shot-pop ${s.result} ${s.y < 5 ? "low" : "high"}`;
   el.textContent = `${icon} ${text}`;
   void el.offsetWidth; el.classList.add("show");
@@ -520,6 +569,65 @@ function impact(which, x, y, result) {
     else if (navigator.vibrate) navigator.vibrate(40);
   }
 }
+
+/** Torpille ligne : file de la colonne A jusqu'au bord, le long de la ligne choisie. */
+function lineTorpedo(which, y) {
+  const a = cellCenter(which, 0, y), b = cellCenter(which, 9, y);
+  if (!a || reduceMotion) return;
+  const el = spawn(which, "torpedo line", 0, 0);
+  el.animate([
+    { transform: `translate(${a.x - a.size}px, ${a.y}px) rotate(90deg)`, opacity: .3 },
+    { transform: `translate(${b.x}px, ${b.y}px) rotate(90deg)`, opacity: 1 },
+  ], { duration: 850, easing: "linear" }).onfinish = () => el.remove();
+}
+/** Onde sonar sur la zone 3×3. */
+function sonarPing(which, x, y) {
+  const t = cellCenter(which, x, y);
+  if (!t || reduceMotion) return;
+  const el = spawn(which, "sonar-ping", t.x, t.y, "<span></span><span></span><span></span>");
+  el.style.setProperty("--r", `${t.size * 3.4}px`);
+  setTimeout(() => el.remove(), 1800);
+}
+
+// ---------- Écran de fin ----------
+let endTimer = null;
+function showEnd(g) {
+  if (!game || game.status !== "finished") return;
+  const win = g.winner === me.uid, opp = opponent();
+  setLayer(false); $("weapons-panel").hidden = true;
+  $("end-emoji").textContent = win ? "🏆" : "🌊";
+  $("end-title").textContent = win ? "Victoire !" : "Défaite…";
+  $("end-sub").textContent = win
+    ? `Tu as coulé toute la flotte ${nation(nationOf(opp)).flag} de ${firstName(g.names?.[opp])}.`
+    : `${firstName(g.names?.[opp])} a envoyé ta flotte ${nation(nationOf(me.uid)).flag} par le fond.`;
+  const mineShots = [...cellMarks(shots.filter((s) => s.by === me.uid)).values()].filter((s) => !s.trail);
+  const hits = mineShots.filter((s) => s.result !== "miss").length;
+  const lost = sunkOf(me.uid).size;
+  $("end-stats").innerHTML = `<div><b>${mineShots.length}</b><small>tirs</small></div><div><b>${mineShots.length ? Math.round((hits / mineShots.length) * 100) : 0} %</b><small>précision</small></div><div><b>${G.FLEET.length - lost}/${G.FLEET.length}</b><small>navires sauvés</small></div>`;
+  $("end-replay").textContent = solo ? "🔁 Rejouer" : "🔁 Nouvelle partie à deux";
+  // pluie de confettis ou de bulles
+  const fx = $("end-fx"); fx.innerHTML = "";
+  const items = win ? ["🎉", "⭐", "🎊", "✨", "⚓"] : ["🫧", "💧", "🫧"];
+  for (let i = 0; i < 28; i++) {
+    const e = document.createElement("span");
+    e.textContent = items[i % items.length];
+    e.style.left = Math.random() * 100 + "%";
+    e.style.animationDelay = Math.random() * 1.5 + "s";
+    e.style.animationDuration = 2.5 + Math.random() * 2 + "s";
+    fx.append(e);
+  }
+  $("end-overlay").className = "end-overlay " + (win ? "win" : "lose");
+  $("end-overlay").hidden = false;
+}
+function hideEnd() { clearTimeout(endTimer); $("end-overlay").hidden = true; }
+$("end-quit").onclick = () => { hideEnd(); goHome(); };
+$("end-replay").onclick = () => {
+  hideEnd();
+  const special = !!game?.special;
+  if (solo) return startSolo(solo.level, special);
+  $("chk-special").checked = special;
+  $("btn-new").onclick();
+};
 
 // ---------- Calque « Ma flotte » ----------
 // Pendant le tour adverse, ma flotte s'affiche toute seule ; elle se referme quand c'est à moi.
@@ -589,21 +697,30 @@ function resolvePending() {
   if (solo) return;
   if (!game || game.status !== "playing" || !myFleet) return;
   const incoming = shots.filter((s) => s.target === me.uid);
-  for (const s of incoming) {
-    if (s.result != null || resolving.has(s.id)) continue;
-    resolving.add(s.id);
-    const prior = new Set(incoming.filter((o) => o.result != null).map((o) => G.key(o.x, o.y)));
-    const r = G.resolveShot(myFleet, prior, s.x, s.y);
-    const gRef = doc(db, "games", gameId), sRef = doc(db, "games", gameId, "shots", s.id);
+  const groups = new Map();
+  for (const s of incoming) if (s.result == null) { const g = s.group || s.id; if (!groups.has(g)) groups.set(g, []); groups.get(g).push(s); }
+  for (const [gid, list] of groups) {
+    if (resolving.has(gid)) continue;
+    resolving.add(gid);
+    const prior = new Set([...cellMarks(incoming.filter((o) => o.result != null)).keys()]);
+    const r = G.resolveGroup(myFleet, prior, list);
+    const gRef = doc(db, "games", gameId);
     runTransaction(db, async (tx) => {
-      const cur = await tx.get(sRef);
-      if (cur.data().result != null) return;
-      tx.update(sRef, { result: r.result, sunk: r.ship ? { id: r.ship.id, cells: G.encodeFleet([r.ship])[0].cells } : null });
-      const upd = { updatedAt: serverTimestamp() };
-      if (r.allSunk) { upd.status = "finished"; upd.winner = s.by; upd.turn = null; }
-      else if (r.result === "miss") upd.turn = me.uid;
-      tx.update(gRef, upd);
-    }).catch((e) => { resolving.delete(s.id); console.error(e); });
+      const gsnap = await tx.get(gRef);
+      const refs = list.map((s) => doc(db, "games", gameId, "shots", s.id));
+      const curs = [];
+      for (const ref of refs) curs.push(await tx.get(ref));
+      if (curs.some((c) => c.data().result != null)) return;
+      list.forEach((s, i) => {
+        const res = r.results[i];
+        const upd = { result: res.result, sunk: res.ship ? { id: res.ship.id, cells: G.encodeFleet([res.ship])[0].cells } : null };
+        if (s.kind === "line") upd.x = res.x;
+        if (s.kind === "sonar") upd.count = res.count;
+        tx.update(refs[i], upd);
+      });
+      const sonarOnly = list.every((s) => s.kind === "sonar");
+      tx.update(gRef, { ...G.turnAfter(gsnap.data(), list[0].by, me.uid, { ...r, sonarOnly }), updatedAt: serverTimestamp() });
+    }).catch((e) => { resolving.delete(gid); console.error(e); });
   }
 }
 
@@ -612,16 +729,122 @@ const canFire = () => game?.status === "playing" && game.turn === me.uid && !myP
 
 async function fire(x, y) {
   if (!canFire()) { if (game?.status === "playing") toast("Ce n'est pas ton tour"); return; }
-  if (shots.some((s) => s.by === me.uid && s.x === x && s.y === y)) { sounds.invalid(); toast(`Tu as déjà tiré en ${G.label(x, y)}`); return; }
-  sounds.fire();
-  torpedo("enemy", x, y);
-  if (solo) return soloShot(me.uid, x, y);
+  const done = cellMarks(shots.filter((s) => s.by === me.uid));
+  let group, wid = armed;
+  if (armed === "salvo") {
+    group = G.salvoCells(x, y).filter(([a, b]) => !done.has(G.key(a, b))).map(([a, b]) => ({ kind: "shot", x: a, y: b }));
+    if (!group.length) { sounds.invalid(); toast("Toutes ces cases sont déjà visées"); return; }
+  } else if (armed === "line") group = [{ kind: "line", x: 0, y }];
+  else if (armed === "sonar") group = [{ kind: "sonar", x, y }];
+  else {
+    if (done.has(G.key(x, y))) { sounds.invalid(); toast(`Tu as déjà tiré en ${G.label(x, y)}`); return; }
+    group = [{ kind: "shot", x, y }];
+  }
+  setArmed(null);
+  const patch = wid ? useWeaponPatch(me.uid, wid) : null;
+  launchFx("enemy", group);
+  if (solo) { if (patch) game = { ...game, ...patch }; return soloAction(me.uid, group); }
   try {
-    await addDoc(collection(db, "games", gameId, "shots"), {
-      by: me.uid, target: opponent(), x, y, result: null, sunk: null, createdAt: serverTimestamp(),
+    const batch = writeBatch(db);
+    const gid = Math.random().toString(36).slice(2, 10);
+    for (const g of group) batch.set(doc(collection(db, "games", gameId, "shots")), {
+      by: me.uid, target: opponent(), kind: g.kind, x: g.x, y: g.y, group: gid, result: null, sunk: null, createdAt: serverTimestamp(),
     });
+    if (patch) batch.update(doc(db, "games", gameId), { ...dotted(patch), updatedAt: serverTimestamp() });
+    await batch.commit();
   } catch (e) { toast("Tir refusé : " + e.code); }
 }
+
+/** Animations de départ : torpilles, torpille qui file le long d'une ligne, ou onde sonar. */
+function launchFx(which, group) {
+  if (group[0].kind === "sonar") { sounds.place(); return; }
+  sounds.fire();
+  if (group[0].kind === "line") return lineTorpedo(which, group[0].y);
+  group.forEach((g, i) => setTimeout(() => torpedo(which, g.x, g.y), i * 70));
+}
+
+// ---------- Armes spéciales ----------
+let armed = null, usedSpecial = false;
+const specialOn = () => $("chk-special").checked;
+$("chk-special").checked = localStorage.getItem("tc-special") === "1";
+$("chk-special").onchange = (e) => localStorage.setItem("tc-special", e.target.checked ? "1" : "0");
+const sunkOf = (uid) => new Set(shots.filter((s) => s.target === uid && s.sunk).map((s) => s.sunk.id));
+const weaponReadyFor = (uid, wid) => G.weaponReady(wid, game?.weapons?.[uid], sunkOf(uid));
+/** Champs de partie à modifier quand un joueur utilise une arme. */
+function useWeaponPatch(uid, wid) {
+  usedSpecial = uid === me.uid ? true : usedSpecial;
+  const w = { ...(game.weapons?.[uid] || {}) }; w[wid] = (w[wid] || 0) - 1;
+  const patch = { weapons: { ...game.weapons, [uid]: w } };
+  if (wid === "jam") patch.jam = game.players.find((p) => p !== uid);
+  if (wid === "precision") patch.bonus = uid;
+  return patch;
+}
+// Firestore : on ne modifie que les champs utiles (weapons.uid, jam, bonus)
+function dotted(patch) {
+  const o = {};
+  for (const [k, v] of Object.entries(patch)) {
+    if (k === "weapons") for (const [u, w] of Object.entries(v)) { if (u === me.uid) o[`weapons.${u}`] = w; }
+    else o[k] = v;
+  }
+  return o;
+}
+function setArmed(wid) {
+  armed = wid;
+  const fab = $("fab-weapons");
+  fab.classList.toggle("armed", !!wid);
+  fab.querySelector(".fab-ico").textContent = wid ? G.weapon(wid).icon : "⚡";
+  $("board-enemy").dataset.armed = wid || "";
+  if (wid) $("ticker").textContent = `${G.weapon(wid).icon} ${G.weapon(wid).name} armée : ${wid === "line" ? "touche une case de la ligne à balayer" : "touche la case visée"} (⚡ pour annuler)`;
+}
+async function useInstant(wid) {
+  const patch = useWeaponPatch(me.uid, wid);
+  sounds.yourTurn();
+  toast(wid === "jam" ? "📡 Brouillage lancé : l'adversaire passera son prochain tour" : "🎯 Tir bonus prêt : ton prochain tir raté ne te fera pas perdre la main", 3500);
+  if (solo) return soloUpdate(patch);
+  try { await updateDoc(doc(db, "games", gameId), { ...dotted(patch), updatedAt: serverTimestamp() }); } catch (e) { toast("Refusé : " + e.code); }
+}
+
+function renderWeapons() {
+  const on = game?.special && game.status === "playing";
+  $("fab-weapons").hidden = !on;
+  if (!on) { $("weapons-panel").hidden = true; return; }
+  const myTurn = canFire();
+  let ready = 0;
+  const list = $("weapons-list"); list.innerHTML = "";
+  for (const w of G.WEAPONS) {
+    const uses = game.weapons?.[me.uid]?.[w.id] ?? 0;
+    const sunk = sunkOf(me.uid).has(w.slot);
+    const ok = uses > 0 && !sunk;
+    if (ok) ready++;
+    const b = document.createElement("button");
+    b.className = "weapon" + (ok ? "" : " off") + (armed === w.id ? " sel" : "");
+    const state = sunk ? "navire coulé" : uses <= 0 ? "épuisée" : `×${uses}`;
+    b.innerHTML = `<span class="w-ico"></span><span class="w-txt"><b></b><small></small><small class="w-ship"></small></span><span class="w-uses"></span>`;
+    b.querySelector(".w-ico").textContent = w.icon;
+    b.querySelector("b").textContent = w.name;
+    b.querySelector("small").textContent = w.desc;
+    b.querySelector(".w-ship").textContent = shipName(w.slot, me.uid);
+    b.querySelector(".w-uses").textContent = state;
+    b.disabled = !ok || !myTurn || (usedSpecial && armed !== w.id);
+    b.onclick = () => {
+      $("weapons-panel").hidden = true;
+      if (armed === w.id) return setArmed(null);
+      if (w.target) setArmed(w.id); else useInstant(w.id);
+    };
+    list.append(b);
+  }
+  $("weapons-hint").textContent = !myTurn ? "Attends ton tour pour utiliser une arme." : usedSpecial ? "Une seule arme spéciale par tour." : "Choisis une arme, puis touche la grille ennemie.";
+  $("weapons-badge").textContent = ready;
+  $("weapons-badge").classList.toggle("low", ready === 0);
+  if (armed && (!myTurn || !weaponReadyFor(me.uid, armed))) setArmed(null);
+}
+$("fab-weapons").onclick = (e) => {
+  e.stopPropagation(); unlock();
+  if (armed) { setArmed(null); return; }
+  renderWeapons();
+  $("weapons-panel").hidden = !$("weapons-panel").hidden;
+};
+document.addEventListener("click", (e) => { if (!$("weapons-panel").contains(e.target) && !$("fab-weapons").contains(e.target)) $("weapons-panel").hidden = true; });
 
 // ---------- Sauvegarde de la partie contre l'ordi ----------
 // Sur l'appareil (localStorage) et, si je suis connecté, dans mon compte (Firestore) pour la reprendre ailleurs.
@@ -630,7 +853,8 @@ function soloState() {
   return {
     v: 1, savedAt: Date.now(), uid: me.uid,
     level: solo.level, cpuNation: solo.cpuNation, myNation,
-    game: { players: game.players, names: game.names, status: game.status, ready: game.ready, turn: game.turn, winner: game.winner },
+    game: { players: game.players, names: game.names, status: game.status, ready: game.ready, turn: game.turn, winner: game.winner,
+      special: !!game.special, weapons: game.weapons || {}, jam: game.jam || null, bonus: game.bonus || null },
     shots: shots.filter((s) => s.result != null),
     myFleet: myFleet ? G.encodeFleet(myFleet) : null,
     oppFleet: G.encodeFleet(oppFleet),
@@ -680,6 +904,7 @@ function resumeSolo(st) {
   show("screen-game");
   $("log").innerHTML = "";
   shots = st.shots.map((s) => ({ ...s, by: id(s.by), target: id(s.target) }));
+  usedSpecial = false; armed = null;
   seenResults = new Set(shots.map((s) => s.id)); resolving = new Set(); firstShotsLoad = false;
   myFleet = st.myFleet ? G.decodeFleet(st.myFleet) : null;
   oppFleet = G.decodeFleet(st.oppFleet);
@@ -689,7 +914,8 @@ function resumeSolo(st) {
   const ready = {}; for (const [k, v] of Object.entries(g.ready || {})) ready[id(k)] = v;
   const names = {}; for (const [k, v] of Object.entries(g.names || {})) names[id(k)] = k === old ? me.displayName || "Toi" : v;
   shots.forEach(addLog);
-  soloUpdate({ ...g, players: g.players.map(id), names, ready, turn: id(g.turn), winner: id(g.winner) });
+  const weapons = {}; for (const [k, v] of Object.entries(g.weapons || {})) weapons[id(k)] = v;
+  soloUpdate({ ...g, players: g.players.map(id), names, ready, turn: id(g.turn), winner: id(g.winner), weapons, jam: id(g.jam) ?? null, bonus: id(g.bonus) ?? null });
   toast("Partie reprise ⚓");
 }
 
@@ -697,7 +923,7 @@ function resumeSolo(st) {
 let solo = null, cpuTimer = null;
 const CPU_NAMES = { facile: "L'ordi (facile)", normal: "L'ordi", difficile: "L'ordi (difficile)" };
 
-function startSolo(level) {
+function startSolo(level, special = specialOn()) {
   unlock();
   leaveGame();
   solo = { level, cpuNation: cpuNation === myNation ? (myNation === "ru" ? "us" : "ru") : cpuNation };
@@ -713,6 +939,7 @@ function startSolo(level) {
     players: [me.uid, "cpu"],
     names: { [me.uid]: me.displayName || "Toi", cpu: CPU_NAMES[level] },
     status: "placing", ready: { cpu: true }, turn: null, winner: null,
+    special, weapons: special ? { [me.uid]: G.initialWeapons(), cpu: G.initialWeapons() } : {}, jam: null, bonus: null,
   });
 }
 
@@ -720,6 +947,7 @@ function soloUpdate(patch) {
   const g = { ...(game || {}), ...patch };
   onGame(g);
   saveSolo();
+  if (g.turn !== "cpu" && solo) solo.cpuUsed = false;
   if (g.status === "playing" && g.turn === "cpu") {
     clearTimeout(cpuTimer);
     cpuTimer = setTimeout(cpuPlay, (autoFleetOn() && !layerIsOpen() ? 1900 : 1100) + Math.random() * 600);
@@ -729,34 +957,53 @@ function soloUpdate(patch) {
 function cpuPlay() {
   if (!solo || game?.status !== "playing" || game.turn !== "cpu") return;
   const mine = shots.filter((s) => s.by === "cpu");
-  const known = mine.map((s) => ({ x: s.x, y: s.y, result: s.result, sunkCells: s.sunk ? G.decodeFleet([s.sunk])[0].cells : null }));
-  const hitKeys = new Set(mine.map((s) => G.key(s.x, s.y)));
+  const marks = cellMarks(mine);
+  const known = [...marks.values()].map((s) => ({ x: s.x, y: s.y, result: s.result, sunkCells: s.sunk ? G.decodeFleet([s.sunk])[0].cells : null }));
+  const hitKeys = new Set(marks.keys());
   const remaining = myFleet.filter((f) => !f.cells.every(([x, y]) => hitKeys.has(G.key(x, y)))).map((f) => f.cells.length);
   const { x, y } = G.cpuPickShot(known, solo.level, remaining);
-  sounds.fire();
-  torpedo("me", x, y);
-  soloShot("cpu", x, y);
+  let group = [{ kind: "shot", x, y }];
+  // L'ordi se sert aussi de ses armes (une par tour)
+  if (game.special && !solo.cpuUsed) {
+    const ready = (w) => weaponReadyFor("cpu", w);
+    const hunting = known.some((k) => k.result === "hit" && !k.sunkCells);
+    const r = Math.random();
+    let wid = null;
+    if (ready("salvo") && hunting && r < 0.5) { wid = "salvo"; group = G.salvoCells(x, y).filter(([a, b]) => !hitKeys.has(G.key(a, b))).map(([a, b]) => ({ kind: "shot", x: a, y: b })); }
+    else if (ready("jam") && r < 0.15) wid = "jam";
+    else if (ready("precision") && r < 0.3) wid = "precision";
+    else if (ready("line") && !hunting && r < 0.4) { wid = "line"; group = [{ kind: "line", x: 0, y }]; }
+    if (wid) {
+      solo.cpuUsed = true;
+      game = { ...game, ...useWeaponPatch("cpu", wid) };
+      const w = G.weapon(wid);
+      toast(`🤖 L'ordi utilise ${w.icon} ${w.name}${wid === "jam" ? " : tu passeras ton prochain tour" : ""}`, 3000);
+    }
+  }
+  launchFx("me", group);
+  soloAction("cpu", group);
 }
 
-function soloShot(by, x, y) {
+/** Tir (ou groupe de tirs) en solo : on montre les obus en vol, puis on résout. */
+function soloAction(by, group) {
   const target = by === "cpu" ? me.uid : "cpu";
   const fleet = by === "cpu" ? myFleet : oppFleet;
-  const id = "s" + shots.length + "-" + Date.now().toString(36);
-  const prior = new Set(shots.filter((s) => s.by === by).map((s) => G.key(s.x, s.y)));
-  shots = [...shots, { id, by, target, x, y, result: null, sunk: null }];
+  const gid = Math.random().toString(36).slice(2, 10);
+  const pend = group.map((g, i) => ({ id: `s${shots.length + i}-${gid}`, by, target, kind: g.kind, x: g.x, y: g.y, group: gid, result: null, sunk: null }));
+  const prior = new Set([...cellMarks(shots.filter((s) => s.by === by)).keys()]);
+  shots = [...shots, ...pend];
   renderAll();
-  // petit suspense pendant que l'obus vole
   setTimeout(() => {
     if (!solo) return;
-    const r = G.resolveShot(fleet, prior, x, y);
-    const done = { id, by, target, x, y, result: r.result, sunk: r.ship ? G.encodeFleet([r.ship])[0] : null };
-    shots = shots.map((s) => (s.id === id ? done : s));
-    seenResults.add(id);
-    announce(done);
-    if (r.allSunk) soloUpdate({ status: "finished", winner: by, turn: null });
-    else if (r.result === "miss") soloUpdate({ turn: target });
-    else soloUpdate({});
-  }, 650);
+    const r = G.resolveGroup(fleet, prior, pend);
+    const done = pend.map((p, i) => ({ ...p, x: r.results[i].x, result: r.results[i].result, count: r.results[i].count ?? null,
+      sunk: r.results[i].ship ? G.encodeFleet([r.results[i].ship])[0] : null }));
+    const ids = new Set(pend.map((p) => p.id));
+    shots = shots.filter((s) => !ids.has(s.id)).concat(done);
+    done.forEach((d, i) => { seenResults.add(d.id); setTimeout(() => announce(d), i * 120); });
+    const sonarOnly = pend.every((p) => p.kind === "sonar");
+    soloUpdate(G.turnAfter(game, by, target, { ...r, sonarOnly }));
+  }, pend[0].kind === "line" ? 900 : 650);
 }
 
 $("btn-solo").onclick = () => {
@@ -877,8 +1124,8 @@ function grid(el, cellFn) {
 function renderMine(isPlacing) {
   const fleet = isPlacing ? placing : myFleet || [];
   const shipSet = new Set(fleet.flatMap((s) => s.cells.map(([x, y]) => G.key(x, y))));
-  const incoming = new Map(shots.filter((s) => s.target === me.uid).map((s) => [G.key(s.x, s.y), s]));
-  const last = shots.filter((s) => s.target === me.uid).at(-1);
+  const incoming = cellMarks(shots.filter((s) => s.target === me.uid));
+  const last = shots.filter((s) => s.target === me.uid && s.kind !== "sonar").at(-1);
   const el = $("board-me");
   grid(el, (c, x, y) => {
     const k = G.key(x, y), s = incoming.get(k);
@@ -902,6 +1149,7 @@ function renderMine(isPlacing) {
   const mySunk = new Set(shots.filter((s) => s.target === me.uid && s.sunk).map((s) => s.sunk.id));
   fleetStatus($("my-fleet"), mySunk, me.uid);
   drawShips("ships-me", fleet.map((ship) => ({ ship, nationId: nationOf(me.uid), cls: mySunk.has(ship.id) ? "sunk" : "" })), me.uid);
+  drawSonar("ships-me", shots.filter((s) => s.target === me.uid));
 }
 
 // Aperçu du navire sous la souris (sans reconstruire la grille)
@@ -947,10 +1195,10 @@ function drawShips(layerId, list, owner) {
 
 function renderEnemy() {
   const mine = shots.filter((s) => s.by === me.uid);
-  const byCell = new Map(mine.map((s) => [G.key(s.x, s.y), s]));
+  const byCell = cellMarks(mine);
   const sunkCells = new Set(mine.filter((s) => s.sunk).flatMap((s) => G.decodeFleet([s.sunk])[0].cells.map(([x, y]) => G.key(x, y))));
   const reveal = new Set((game?.status === "finished" ? oppFleet || [] : []).flatMap((s) => s.cells.map(([x, y]) => G.key(x, y))));
-  const last = mine.at(-1);
+  const last = [...byCell.values()].filter((s) => !s.trail).at(-1);
   const el = $("board-enemy");
   el.classList.toggle("can-fire", canFire());
   grid(el, (c, x, y) => {
@@ -960,6 +1208,7 @@ function renderEnemy() {
     else if (s.result === "miss") c.classList.add("miss");
     else c.classList.add(sunkCells.has(k) ? "sunk" : "hit", "hit");
     if (last === s) c.classList.add("last");
+    if (armed && game?.status === "playing") c.onclick = () => fire(x, y);
   });
   const opp = opponent();
   const sunkShips = mine.filter((s) => s.sunk).map((s) => G.decodeFleet([s.sunk])[0]);
@@ -970,6 +1219,22 @@ function renderEnemy() {
     ...ghosts.map((ship) => ({ ship, nationId: nationOf(opp), cls: "ghost" })),
   ], opp);
   fleetStatus($("enemy-fleet"), sunkIds, opp);
+  drawSonar("ships-enemy", mine);
+  renderWeapons();
+}
+
+/** Zones scannées au sonar : cadre 3×3 avec le nombre de cases de navire trouvées. */
+function drawSonar(layerId, list) {
+  for (const s of list) {
+    if (s.kind !== "sonar" || s.result == null) continue;
+    const z = G.zone3(s.x, s.y), xs = z.map((c) => c[0]), ys = z.map((c) => c[1]);
+    const d = document.createElement("div");
+    d.className = "sonar-zone" + (s.count ? " found" : "");
+    d.style.gridColumn = `${Math.min(...xs) + 2} / ${Math.max(...xs) + 3}`;
+    d.style.gridRow = `${Math.min(...ys) + 2} / ${Math.max(...ys) + 3}`;
+    d.innerHTML = `<span>${s.count}</span>`;
+    $(layerId).append(d);
+  }
 }
 
 $("btn-share").onclick = async () => {

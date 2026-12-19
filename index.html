@@ -11,8 +11,8 @@
   <link rel="apple-touch-icon" href="icons/icon-192.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <link rel="stylesheet" href="styles.css?v=15">
-  <script type="module" src="app.js?v=15"></script>
+  <link rel="stylesheet" href="styles.css?v=19">
+  <script type="module" src="app.js?v=19"></script>
 </head>
 <body>
   <header class="topbar">
@@ -22,7 +22,6 @@
       <h1>⚓ Touché Coulé</h1>
     </div>
     <div class="topbar-actions">
-      <button id="btn-mute" class="icon-btn" title="Couper / remettre le son" aria-label="Son">🔊</button>
       <button id="btn-install" class="icon-btn" hidden title="Installer l'application" aria-label="Installer">📲</button>
       <img id="me-photo" class="avatar" alt="" hidden>
     </div>
@@ -67,6 +66,7 @@
           <button id="btn-solo" class="big-btn"><span class="ico">🤖</span><b>Contre l'ordi</b><small>avec ou sans compte</small></button>
           <button id="btn-new" class="big-btn"><span class="ico">👥</span><b>À deux</b><small>j'invite un ami</small></button>
         </div>
+        <label class="special-toggle"><input type="checkbox" id="chk-special"> <span>⚡ <b>Mode spécial</b> : chaque navire a une arme (brouillage, salve, torpille, sonar, tir bonus), perdue s'il coule</span></label>
         <p id="duo-locked" class="locked" hidden>🔒 Pour jouer à deux, connecte-toi avec Google (en haut). Chaque joueur utilise son propre compte Gmail.</p>
         <details class="more">
           <summary>⚙️ Réglages contre l'ordi</summary>
@@ -93,7 +93,7 @@
       <div class="hud">
         <button id="btn-back" class="hud-btn" aria-label="Accueil" title="Accueil">🏠</button>
         <div class="hud-mid">
-          <div class="versus"><span id="vs-me"></span><b>VS</b><span id="vs-opp">…</span></div>
+          <div class="versus"><span id="vs-me"></span><b>VS</b><span id="vs-opp">…</span><span id="hud-special" class="hud-special" hidden title="Mode spécial">⚡</span></div>
           <p id="status" class="status">Chargement…</p>
           <button id="btn-invite" class="btn primary small" hidden>📨 Inviter mon adversaire</button>
           <button id="btn-replay" class="btn primary small" hidden>🔁 Rejouer</button>
@@ -101,6 +101,10 @@
         <button id="btn-settings" class="hud-btn" aria-label="Réglages">⚙️</button>
         <div id="settings" class="popover" hidden>
           <label class="toggle"><input type="checkbox" id="chk-autofleet" checked> ⚓ Afficher ma flotte pendant le tour adverse</label>
+          <div class="sound-set">
+            <label class="toggle"><input type="checkbox" class="chk-sound"> 🔊 Son</label>
+            <input type="range" class="vol" min="0" max="1" step="0.05" aria-label="Volume">
+          </div>
         </div>
       </div>
 
@@ -151,6 +155,12 @@
       </div>
       <div id="backdrop" class="backdrop" hidden></div>
 
+      <button id="fab-weapons" class="fab fab-weapons" hidden aria-label="Armes spéciales"><span class="fab-ico">⚡</span><span id="weapons-badge" class="badge"></span></button>
+      <div id="weapons-panel" class="weapons-panel" hidden>
+        <h3>⚡ Armes spéciales</h3>
+        <div id="weapons-list" class="weapons-list"></div>
+        <p id="weapons-hint" class="muted"></p>
+      </div>
       <button id="fab-fleet" class="fab fab-fleet" hidden aria-label="Ma flotte">⚓<span id="fab-badge" class="badge"></span></button>
     </section>
   </main>
@@ -179,6 +189,14 @@
       <ul id="game-list" class="game-list"><li class="muted">Aucune partie pour l'instant.</li></ul>
     </section>
 
+    <section class="drawer-sec">
+      <h3>⚙️ Paramètres</h3>
+      <div class="sound-set">
+            <label class="toggle"><input type="checkbox" class="chk-sound"> 🔊 Son</label>
+            <input type="range" class="vol" min="0" max="1" step="0.05" aria-label="Volume">
+          </div>
+    </section>
+
     <section class="drawer-sec drawer-actions">
       <button id="menu-home" class="btn">🏠 Accueil</button>
       <button id="menu-quick" class="btn">🤖 Partie rapide contre l'ordi</button>
@@ -187,6 +205,21 @@
       <button id="btn-logout" class="btn">Déconnexion</button>
     </section>
   </aside>
+  <!-- Fin de partie -->
+  <div id="end-overlay" class="end-overlay" hidden>
+    <div class="end-fx" id="end-fx"></div>
+    <div class="end-card">
+      <div id="end-emoji" class="end-emoji">🏆</div>
+      <h2 id="end-title">Victoire !</h2>
+      <p id="end-sub" class="muted"></p>
+      <div id="end-stats" class="end-stats"></div>
+      <div class="end-actions">
+        <button id="end-replay" class="btn primary">🔁 Rejouer</button>
+        <button id="end-quit" class="btn">🏠 Quitter</button>
+      </div>
+    </div>
+  </div>
+
   <div id="toast" class="toast" hidden></div>
 </body>
 </html>

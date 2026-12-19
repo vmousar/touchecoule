@@ -275,3 +275,84 @@ input { flex: 1; min-width: 0; }
 .fab-fleet { background: radial-gradient(circle at 35% 30%, #2fb8a8, #0a4856); border-color: #6ff5d8; box-shadow: 0 6px 20px #000a, 0 0 18px #2fb8a855; }
 /* miniatures de l'accueil = zone ennemie */
 .resume-btn .mini { background: #1a0a0d; box-shadow: 0 0 0 1px #ff7a3d55; }
+/* ---------- Contraste (v2) : cases plus claires et marqueurs plus lisibles ---------- */
+.enemy .cell { background: #7d3a30; box-shadow: 0 0 0 1px #ffb08a66 inset; }
+.enemy .cell:nth-child(odd) { background: #713429; }
+.enemy .cell.miss::after { width: 36%; height: 36%; background: #e9f6ff; box-shadow: 0 0 0 2px #1a2a3a, 0 0 8px #fff; opacity: 1; }
+.enemy .cell.hit { background: radial-gradient(circle, #ffd27a 0%, #ff6a2a 45%, #b3200f 100%); box-shadow: 0 0 0 1px #ffd27a inset, 0 0 10px #ff6a2a88; }
+.enemy .cell.hit::after { color: #fff; text-shadow: 0 0 4px #000, 0 0 8px #ff3d3d; font-size: 1.1em; }
+.enemy .cell.sunk { background: radial-gradient(circle, #ff9a5c99 0%, #7d3a3066 75%); }
+#enemy-wrap .board .lbl { color: #ffc9b0; }
+.mine .cell { background: #1a7385; box-shadow: 0 0 0 1px #8ff5e055 inset; }
+.mine .cell:nth-child(odd) { background: #176a7b; }
+.mine .cell.ship:not(.onship) { background: #1a7385; }
+.mine .cell.miss::after { width: 34%; height: 34%; background: #ffffff; box-shadow: 0 0 0 2px #0a3540, 0 0 6px #fff; }
+#me-wrap .board .lbl { color: #bff7ec; }
+.resume-btn .mini { background: #4a1f1a; }
+/* ---------- Mode spécial ---------- */
+.special-toggle { display: flex; gap: 10px; align-items: flex-start; margin: 12px 0 0; padding: 10px 12px; border-radius: 12px; background: #ffcc3312; border: 1px solid #ffcc3340; cursor: pointer; font-size: .92rem; }
+.special-toggle input { width: 22px; height: 22px; flex: none; accent-color: #ffcc33; }
+.hud-special { color: var(--warn); text-shadow: 0 0 8px #ffcc33; }
+.fab-weapons { left: max(18px, calc(50vw - 360px)); background: radial-gradient(circle at 35% 30%, #ffd36b, #b8860b); border-color: #ffe08a; box-shadow: 0 6px 20px #000a, 0 0 18px #ffcc3355; }
+.fab-weapons.armed { animation: micpulse 1s infinite; background: radial-gradient(circle at 35% 30%, #ff9a5c, #c0392b); }
+.fab-weapons .badge.low { background: #555; color: #ccc; }
+.weapons-panel { position: fixed; left: max(12px, calc(50vw - 366px)); bottom: calc(90px + env(safe-area-inset-bottom)); width: min(92vw, 360px); z-index: 45;
+  background: #0b1f33f5; border: 1px solid #ffcc3366; border-radius: 16px; padding: 12px; box-shadow: 0 12px 40px #000c; backdrop-filter: blur(8px); }
+.weapons-panel h3 { margin: 0 0 8px; color: var(--warn); font-size: 1rem; }
+.weapons-panel p { margin: 8px 2px 0; font-size: .85rem; }
+.weapons-list { display: grid; gap: 6px; }
+.weapon { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; padding: 8px 10px; border-radius: 12px; cursor: pointer;
+  background: #14324f; color: var(--text); border: 1px solid #2f73a8; }
+.weapon .w-ico { font-size: 1.5rem; width: 32px; text-align: center; }
+.weapon .w-txt { flex: 1; display: grid; }
+.weapon small { color: var(--muted); font-size: .78rem; }
+.weapon .w-ship { color: #9fc4e0; font-style: italic; }
+.weapon .w-uses { font-weight: 800; color: var(--warn); white-space: nowrap; font-size: .85rem; }
+.weapon.sel { border-color: var(--warn); box-shadow: 0 0 0 2px var(--warn) inset; }
+.weapon.off { opacity: .45; filter: grayscale(1); }
+.weapon.off .w-uses { color: #ff8a7a; }
+.weapon:disabled { cursor: not-allowed; }
+.weapon:not(:disabled):active { transform: scale(.98); }
+.board[data-armed="salvo"] .cell.free, .board[data-armed="line"] .cell, .board[data-armed="sonar"] .cell { cursor: crosshair; }
+.board[data-armed]:not([data-armed=""]) { outline: 2px dashed #ffcc33aa; outline-offset: 3px; border-radius: 6px; }
+.sonar-zone { position: relative; border: 2px dashed #8ff5ff; border-radius: 8px; background: #33e1ff22; z-index: 3; display: flex; align-items: center; justify-content: center; }
+.sonar-zone span { background: #02121fcc; color: #8ff5ff; font-weight: 800; border-radius: 50%; min-width: 26px; height: 26px; display: flex; align-items: center; justify-content: center; border: 1px solid #8ff5ff; }
+.sonar-zone.found { border-color: #ffd27a; background: #ffd27a22; }
+.sonar-zone.found span { color: #ffd27a; border-color: #ffd27a; }
+.sonar-ping { position: absolute; width: 0; height: 0; }
+.sonar-ping span { position: absolute; left: calc(var(--r) / -2); top: calc(var(--r) / -2); width: var(--r); height: var(--r); border-radius: 50%; border: 2px solid #8ff5ff; animation: wave 1.2s ease-out forwards; opacity: 0; }
+.sonar-ping span:nth-child(2) { animation-delay: .3s; }
+.sonar-ping span:nth-child(3) { animation-delay: .6s; }
+.torpedo.line { width: 8px; height: 30px; }
+.shot-pop.sonar { border-color: #8ff5ffaa; }
+/* Ma flotte : le navire reste visible sous les dégâts (petite flamme en coin) */
+.mine .cell.onship { background: radial-gradient(circle at 70% 30%, #ff7a3d66 0%, #0000 60%) !important; box-shadow: none !important; }
+.mine .cell.onship::after { content: "🔥"; position: absolute; right: 1px; top: 0; font-size: .7em; opacity: .95; text-shadow: none; }
+.mine .cell.miss::after { width: 22%; height: 22%; background: #e6f7ff; box-shadow: none; opacity: .8; }
+/* ---------- Écran de fin ---------- */
+.end-overlay { position: fixed; inset: 0; z-index: 80; display: flex; align-items: center; justify-content: center; padding: 20px;
+  background: radial-gradient(circle at 50% 40%, #0b3a63ee, #020a14f7); backdrop-filter: blur(6px); animation: fadein .4s; }
+.end-overlay.lose { background: radial-gradient(circle at 50% 40%, #3a1414ee, #05060bf7); }
+@keyframes fadein { from { opacity: 0; } }
+.end-card { position: relative; z-index: 2; width: min(92vw, 380px); text-align: center; padding: 26px 20px; border-radius: 22px;
+  background: #0a2038e6; border: 1px solid #33e1ff66; box-shadow: 0 20px 60px #000c; animation: pop .5s cubic-bezier(.2,1.4,.4,1); }
+.lose .end-card { border-color: #ff7a3d66; background: #2a0f14e6; }
+@keyframes pop { from { transform: scale(.6); opacity: 0; } }
+.end-emoji { font-size: 4.5rem; line-height: 1; animation: bob 1.6s ease-in-out infinite; }
+@keyframes bob { 50% { transform: translateY(-8px) rotate(-6deg); } }
+.end-card h2 { font-size: 2rem; margin: 10px 0 4px; }
+.win .end-card h2 { color: #ffd34d; text-shadow: 0 0 16px #ffd34d88; }
+.lose .end-card h2 { color: #ff9a7a; }
+.end-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 16px 0; }
+.end-stats div { background: #ffffff10; border-radius: 12px; padding: 8px 4px; display: grid; }
+.end-stats b { font-size: 1.2rem; }
+.end-stats small { color: var(--muted); font-size: .75rem; }
+.end-actions { display: grid; gap: 10px; }
+.end-actions .btn { padding: 14px; font-size: 1.05rem; }
+.end-fx { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 1; }
+.end-fx span { position: absolute; top: -40px; font-size: 1.6rem; animation: fall linear infinite; }
+.lose .end-fx span { top: auto; bottom: -40px; animation-name: rise; opacity: .7; }
+@keyframes fall { to { transform: translateY(110vh) rotate(360deg); } }
+@keyframes rise { to { transform: translateY(-110vh); } }
+.sound-set { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.sound-set .vol { flex: 1; min-width: 120px; accent-color: var(--accent); }

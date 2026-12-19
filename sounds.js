@@ -1,14 +1,24 @@
 // Bruitages synthétisés avec Web Audio : aucun fichier son à télécharger.
-let ctx = null;
+let ctx = null, master = null;
+let volume = Number(localStorage.getItem("tc-volume") ?? 0.8);
 let muted = localStorage.getItem("tc-muted") === "1";
 
 function audio() {
-  if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)();
+  if (!ctx) {
+    ctx = new (window.AudioContext || window.webkitAudioContext)();
+    master = ctx.createGain(); master.gain.value = volume; master.connect(ctx.destination);
+  }
   if (ctx.state === "suspended") ctx.resume();
   return ctx;
 }
 
 export const isMuted = () => muted;
+export const getVolume = () => volume;
+export function setVolume(v) {
+  volume = v; localStorage.setItem("tc-volume", String(v));
+  if (master) master.gain.value = v;
+}
+export function setMuted(m) { muted = m; localStorage.setItem("tc-muted", m ? "1" : "0"); }
 export function toggleMute() {
   muted = !muted;
   localStorage.setItem("tc-muted", muted ? "1" : "0");
@@ -29,7 +39,7 @@ function noise(duration, { filter = "lowpass", freq = 1000, freqEnd = freq, gain
   const g = a.createGain();
   g.gain.setValueAtTime(gain, t);
   g.gain.exponentialRampToValueAtTime(0.001, t + duration);
-  src.connect(f).connect(g).connect(a.destination);
+  src.connect(f).connect(g).connect(master);
   src.start(t); src.stop(t + duration);
 }
 
@@ -42,7 +52,7 @@ function tone(freq, duration, { type = "sine", freqEnd = freq, gain = 0.3, delay
   g.gain.setValueAtTime(0.0001, t);
   g.gain.exponentialRampToValueAtTime(gain, t + 0.01);
   g.gain.exponentialRampToValueAtTime(0.001, t + duration);
-  o.connect(g).connect(a.destination);
+  o.connect(g).connect(master);
   o.start(t); o.stop(t + duration + 0.05);
 }
 
@@ -62,6 +72,8 @@ export const sounds = {
     tone(400, 1.2, { type: "triangle", freqEnd: 60, gain: 0.15, delay: 0.4 });
     noise(1.0, { freq: 900, freqEnd: 150, gain: 0.3, delay: 0.6 });
   }),
+  // Sonar : ping qui résonne
+  sonar: play(() => { tone(1250, 0.5, { gain: 0.2 }); tone(1250, 0.6, { gain: 0.08, delay: 0.35 }); tone(1250, 0.7, { gain: 0.04, delay: 0.7 }); }),
   // Placement / rotation d'un navire
   place: play(() => tone(660, 0.08, { type: "square", gain: 0.06 })),
   invalid: play(() => tone(160, 0.15, { type: "square", gain: 0.08 })),

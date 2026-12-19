@@ -50,3 +50,33 @@ const res = { facile: avg("facile"), normal: avg("normal"), difficile: avg("diff
 console.log("Coups moyens pour gagner :", res);
 assert.ok(res.difficile < res.normal && res.normal < res.facile);
 console.log("OK IA");
+
+// Mode spécial
+{
+  const fleet = [
+    { id: "porte-avions", cells: G.shipCells(0, 0, 5, true) },
+    { id: "croiseur", cells: G.shipCells(0, 2, 4, true) },
+    { id: "contre-torpilleur", cells: G.shipCells(5, 4, 3, true) },
+    { id: "sous-marin", cells: G.shipCells(0, 6, 3, true) },
+    { id: "torpilleur", cells: G.shipCells(0, 8, 2, true) },
+  ];
+  assert.deepEqual(G.salvoCells(0, 0).length, 3);
+  assert.equal(G.zone3(5, 5).length, 9);
+  assert.equal(G.sonarCount(fleet, 1, 1), 6);
+  const line = G.resolveGroup(fleet, new Set(), [{ kind: "line", x: 0, y: 4 }]);
+  assert.equal(line.results[0].x, 5); assert.equal(line.results[0].result, "hit");
+  const line2 = G.resolveGroup(fleet, new Set(["5,4"]), [{ kind: "line", x: 0, y: 4 }]);
+  assert.equal(line2.results[0].x, 6);
+  const lineMiss = G.resolveGroup(fleet, new Set(), [{ kind: "line", x: 0, y: 9 }]);
+  assert.equal(lineMiss.results[0].result, "miss");
+  const salvo = G.resolveGroup(fleet, new Set(), G.salvoCells(1, 8).map(([x, y]) => ({ kind: "shot", x, y })));
+  assert.ok(salvo.anyHit && salvo.results.some((r) => r.result === "sunk"));
+  const sonar = G.resolveGroup(fleet, new Set(), [{ kind: "sonar", x: 8, y: 8 }]);
+  assert.equal(sonar.results[0].count, 0); assert.ok(!sonar.anyHit);
+  assert.deepEqual(G.turnAfter({}, "a", "b", { anyHit: false }), { turn: "b" });
+  assert.deepEqual(G.turnAfter({ bonus: "a" }, "a", "b", { anyHit: false }), { turn: "a", bonus: null });
+  assert.deepEqual(G.turnAfter({ jam: "b" }, "a", "b", { anyHit: false }), { turn: "a", jam: null });
+  assert.deepEqual(G.turnAfter({ jam: "b" }, "a", "b", { anyHit: true }), { turn: "a" });
+  assert.ok(G.weaponReady("sonar", { sonar: 2 }, new Set()) && !G.weaponReady("sonar", { sonar: 2 }, new Set(["sous-marin"])));
+  console.log("OK mode spécial");
+}
