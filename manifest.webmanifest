@@ -1,0 +1,17 @@
+{
+  "name": "Touché coulé",
+  "short_name": "Touché coulé",
+  "description": "Bataille navale à deux joueurs, en ligne, avec la voix.",
+  "lang": "fr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#061a2e",
+  "theme_color": "#0b2540",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

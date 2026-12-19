@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Touché coulé</title>
+  <meta name="description" content="Bataille navale à deux joueurs, en ligne, avec la voix.">
+  <meta name="theme-color" content="#0b2540">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="stylesheet" href="styles.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <h1>⚓ Touché coulé</h1>
+    <div class="topbar-actions">
+      <button id="btn-mute" class="icon-btn" title="Couper / remettre le son" aria-label="Son">🔊</button>
+      <button id="btn-install" class="icon-btn" hidden title="Installer l'application" aria-label="Installer">📲</button>
+      <img id="me-photo" class="avatar" alt="" hidden>
+      <button id="btn-logout" class="link-btn" hidden>Déconnexion</button>
+    </div>
+  </header>
+
+  <main>
+    <!-- Configuration manquante -->
+    <section id="screen-setup" class="screen card" hidden>
+      <h2>Configuration nécessaire</h2>
+      <p>Renseigne ta configuration Firebase dans <code>firebase-config.js</code> (voir le README).</p>
+    </section>
+
+    <!-- Connexion -->
+    <section id="screen-login" class="screen card" hidden>
+      <h2>Bataille navale à deux</h2>
+      <p>Connecte-toi avec ton compte Gmail, puis invite ton adversaire avec un lien.</p>
+      <button id="btn-login" class="btn primary">
+        <span class="g">G</span> Se connecter avec Google
+      </button>
+    </section>
+
+    <!-- Accueil -->
+    <section id="screen-lobby" class="screen" hidden>
+      <div class="card">
+        <h2 id="hello">Bonjour !</h2>
+        <button id="btn-new" class="btn primary">⚓ Nouvelle partie</button>
+        <form id="form-join" class="join">
+          <input id="join-code" placeholder="Code ou lien d'invitation" autocomplete="off" required>
+          <button class="btn">Rejoindre</button>
+        </form>
+      </div>
+      <div class="card">
+        <h3>Mes parties</h3>
+        <ul id="game-list" class="game-list"><li class="muted">Aucune partie pour l'instant.</li></ul>
+      </div>
+    </section>
+
+    <!-- Partie -->
+    <section id="screen-game" class="screen" hidden>
+      <div class="card status-card">
+        <button id="btn-back" class="link-btn">← Mes parties</button>
+        <div class="versus">
+          <span id="vs-me"></span><b>vs</b><span id="vs-opp">…</span>
+        </div>
+        <p id="status" class="status">Chargement…</p>
+      </div>
+
+      <div id="invite" class="card" hidden>
+        <p>Envoie ce lien à ton adversaire (il se connectera avec son propre compte Gmail) :</p>
+        <div class="invite-row">
+          <input id="invite-link" readonly>
+          <button id="btn-share" class="btn">Partager</button>
+        </div>
+        <p class="muted">Code : <b id="invite-code"></b></p>
+      </div>
+
+      <div id="placement" class="card" hidden>
+        <p>Place tes navires : choisis un navire, puis touche ta grille. Ils ne doivent pas se toucher.</p>
+        <div id="fleet-picker" class="fleet-picker"></div>
+        <div class="row">
+          <button id="btn-rotate" class="btn">↻ Pivoter (<span id="orient">horizontal</span>)</button>
+          <button id="btn-random" class="btn">🎲 Aléatoire</button>
+          <button id="btn-clear" class="btn">Effacer</button>
+          <button id="btn-ready" class="btn primary" disabled>✅ Je suis prêt</button>
+        </div>
+      </div>
+
+      <div id="voice-bar" class="card voice-bar" hidden>
+        <button id="btn-mic" class="btn mic">🎤 Annoncer ma cible</button>
+        <label class="toggle"><input type="checkbox" id="chk-auto"> Écoute automatique à mon tour</label>
+        <label class="toggle"><input type="checkbox" id="chk-speak" checked> Annonces vocales</label>
+        <p id="voice-heard" class="muted">Dis par exemple « B 7 » ou « J dix ».</p>
+      </div>
+
+      <div class="boards">
+        <div class="board-wrap">
+          <h3>Flotte ennemie <small id="enemy-left"></small></h3>
+          <div id="board-enemy" class="board enemy"></div>
+        </div>
+        <div class="board-wrap">
+          <h3>Ma flotte <small id="my-left"></small></h3>
+          <div id="board-me" class="board mine"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Journal</h3>
+        <ol id="log" class="log"></ol>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast" hidden></div>
+</body>
+</html>
