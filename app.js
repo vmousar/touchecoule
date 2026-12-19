@@ -6,11 +6,13 @@ import {
   getFirestore, doc, collection, addDoc, setDoc, getDoc, getDocs, onSnapshot, query, where, orderBy,
   runTransaction, serverTimestamp, deleteDoc, updateDoc, writeBatch,
 } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
-import { firebaseConfig } from "./firebase-config.js?v=19";
-import * as G from "./game.js?v=19";
-import { sounds, isMuted, setMuted, getVolume, setVolume, unlock } from "./sounds.js?v=19";
-import { NATIONS, nation, shipInfo } from "./nations.js?v=19";
-import { shipSVG } from "./ships.js?v=19";
+import { firebaseConfig } from "./firebase-config.js?v=20";
+import * as G from "./game.js?v=20";
+import { sounds, isMuted, setMuted, getVolume, setVolume, unlock } from "./sounds.js?v=20";
+import { NATIONS, nation, shipInfo } from "./nations.js?v=20";
+import { shipSVG } from "./ships.js?v=20";
+import { icon, hydrateIcons } from "./icons.js?v=20";
+hydrateIcons();
 
 const $ = (id) => document.getElementById(id);
 const show = (screen) => document.querySelectorAll(".screen").forEach((s) => (s.hidden = s.id !== screen));
@@ -163,16 +165,16 @@ function goHome() {
 // Miniature d'une partie : mes tirs sur la grille adverse (eau, touché, coulé)
 function miniGrid(myShots) {
   const c = 8, g = 1, size = 10 * c + 9 * g;
-  const color = { miss: "#ffd9c2", hit: "#ff9a3d", sunk: "#ff2d2d" };
+  const color = { miss: "#1e3a55", hit: "#ff6a2a", sunk: "#c0301a" };
   const marks = cellMarks(myShots.filter((s) => s.result != null));
   const map = new Map([...marks].map(([k, s]) => [k, s.result]));
   const sunk = new Set(myShots.filter((s) => s.sunk).flatMap((s) => G.decodeFleet([s.sunk])[0].cells.map(([x, y]) => G.key(x, y))));
   let r = "";
   for (let y = 0; y < 10; y++) for (let x = 0; x < 10; x++) {
     const k = G.key(x, y), res = sunk.has(k) ? "sunk" : map.get(k);
-    const fill = res ? color[res] : (x + y) % 2 ? "#713429" : "#7d3a30";
+    const fill = res ? color[res] : (x + y) % 2 ? "#e3a493" : "#eab0a1";
     r += res === "miss"
-      ? `<rect x="${x * (c + g)}" y="${y * (c + g)}" width="${c}" height="${c}" fill="#7d3a30"/><circle cx="${x * (c + g) + c / 2}" cy="${y * (c + g) + c / 2}" r="2" fill="${fill}"/>`
+      ? `<rect x="${x * (c + g)}" y="${y * (c + g)}" width="${c}" height="${c}" fill="#eab0a1"/><circle cx="${x * (c + g) + c / 2}" cy="${y * (c + g) + c / 2}" r="2" fill="${fill}"/>`
       : `<rect x="${x * (c + g)}" y="${y * (c + g)}" width="${c}" height="${c}" rx="1" fill="${fill}"/>`;
   }
   return `<svg class="mini" viewBox="0 0 ${size} ${size}" aria-hidden="true">${r}</svg>`;
@@ -196,21 +198,21 @@ function renderResume(saved) {
   if (saved) {
     const n = saved.shots.filter((s) => s.by !== "cpu").length;
     const flag = nation(saved.cpuNation).flag;
-    items.push({ mini: miniGrid(saved.shots.filter((s) => s.by === saved.uid)), ico: "🤖 " + flag, title: `Contre ${(saved.game.names?.cpu || "L'ordi").replace(/^L'/, "l'")}`, sub: saved.game.status === "placing" ? "placement de la flotte" : `${n} tirs · ${saved.game.turn === saved.uid ? "à toi de tirer" : "l'ordi vise"}`, hot: saved.game.turn === saved.uid, go: () => resumeSolo(loadSolo()) });
+    items.push({ mini: miniGrid(saved.shots.filter((s) => s.by === saved.uid)), ico: icon("bot") + " " + flag, title: `Contre ${(saved.game.names?.cpu || "L'ordi").replace(/^L'/, "l'")}`, sub: saved.game.status === "placing" ? "placement de la flotte" : `${n} tirs · ${saved.game.turn === saved.uid ? "à toi de tirer" : "l'ordi vise"}`, hot: saved.game.turn === saved.uid, go: () => resumeSolo(loadSolo()) });
   }
   if (!me?.guest) for (const g of onlineGames.filter((g) => g.status !== "finished")) {
     const opp = g.players.find((p) => p !== me.uid);
-    items.push({ game: g, mini: miniGrid([]), ico: "👥 " + (opp && g.nations?.[opp] ? nation(g.nations[opp]).flag : ""), title: opp ? `Contre ${firstName(g.names?.[opp])}` : "Partie à deux", sub: statusLabel(g), hot: g.status === "playing" && g.turn === me.uid, go: () => openGame(g.id) });
+    items.push({ game: g, mini: miniGrid([]), ico: icon("users") + " " + (opp && g.nations?.[opp] ? nation(g.nations[opp]).flag : ""), title: opp ? `Contre ${firstName(g.names?.[opp])}` : "Partie à deux", sub: statusLabel(g), hot: g.status === "playing" && g.turn === me.uid, go: () => openGame(g.id) });
   }
   items.sort((a, b) => b.hot - a.hot);
   for (const it of items) {
     const b = document.createElement("button");
     b.className = "resume-btn" + (it.hot ? " hot" : "");
-    b.innerHTML = `${it.mini}<span class="txt"><span class="ico"></span><b></b><small></small></span><span class="go">▶</span>`;
+    b.innerHTML = `${it.mini}<span class="txt"><span class="ico"></span><b></b><small></small></span><span class="go">${icon("play")}</span>`;
     if (it.game && it.game.status === "playing") onlineShots(it.game).then((sh) => {
       const m = b.querySelector(".mini"); if (m) m.outerHTML = miniGrid(sh.filter((s) => s.by === me.uid && s.result));
     });
-    b.querySelector(".ico").textContent = it.ico;
+    b.querySelector(".ico").innerHTML = it.ico;
     b.querySelector("b").textContent = it.title;
     b.querySelector("small").textContent = it.sub;
     b.onclick = () => { setMenu(false); it.go(); };
@@ -227,7 +229,7 @@ function renderGameList() {
     const li = document.createElement("li");
     const info = document.createElement("span");
     const n = saved.shots.filter((s) => s.by !== "cpu").length;
-    info.textContent = `🤖 vs ${saved.game.names?.cpu || "L'ordi"} — ${saved.game.status === "placing" ? "placement" : `en cours (${n} tirs)`}`;
+    info.textContent = `vs ${saved.game.names?.cpu || "L'ordi"} — ${saved.game.status === "placing" ? "placement" : `en cours (${n} tirs)`}`;
     const open = document.createElement("button");
     open.className = "btn"; open.textContent = gameId === "solo" ? "En cours" : "Reprendre";
     open.disabled = gameId === "solo";
@@ -371,7 +373,7 @@ function onGame(g) {
   $("invite").hidden = g.status !== "waiting";
   $("btn-invite").hidden = g.status !== "waiting";
   $("btn-replay").hidden = g.status !== "finished";
-  $("btn-replay").textContent = solo ? "🔁 Rejouer" : "🏠 Nouvelle partie";
+  $("btn-replay").innerHTML = icon(solo ? "replay" : "home") + (solo ? " Rejouer" : " Nouvelle partie");
   if (g.status === "waiting") {
     const link = `${location.origin}${location.pathname}?partie=${gameId}`;
     $("invite-link").value = link; $("invite-code").textContent = gameId;
@@ -394,9 +396,9 @@ function onGame(g) {
   else if (g.status === "placing") st.textContent = needPlace ? "Place tes navires !" : "Prêt ! L'adversaire place ses navires…";
   else if (g.status === "playing") {
     if (g.turn === me.uid) { st.textContent = "🎯 À toi de tirer !"; st.classList.add("myturn"); }
-    else st.textContent = solo ? "🤖 L'ordi vise…" : "⏳ L'adversaire vise…";
+    else st.textContent = solo ? "L'ordi vise…" : "L'adversaire vise…";
   } else if (g.status === "finished") {
-    st.textContent = g.winner === me.uid ? "🏆 Victoire ! Tu as coulé toute sa flotte." : "💥 Défaite… ta flotte est au fond de l'eau.";
+    st.textContent = g.winner === me.uid ? "Victoire ! Tu as coulé toute sa flotte." : "Défaite… ta flotte est au fond de l'eau.";
     if (prevStatus && prevStatus !== "finished") {
       (g.winner === me.uid ? sounds.win : sounds.lose)();
       clearTimeout(endTimer); endTimer = setTimeout(() => showEnd(g), 2600);
@@ -473,7 +475,7 @@ function announce(s) {
   if (s.result === "sunk" && s.sunk) sinkingAt.set(`${s.target}:${s.sunk.id}`, performance.now() + 350);
   impact(mine ? "enemy" : "me", s.x, s.y, s.result);
   if (!mine && s.result !== "miss") { const f = $("fab-fleet"); f.classList.remove("hurt"); void f.offsetWidth; f.classList.add("hurt"); }
-  $("ticker").textContent = `${mine ? "🎯 Toi" : (solo ? "🤖 " : "💣 ") + firstName(game?.names?.[s.by])} → ${G.label(s.x, s.y)} : ${RESULT_TEXT[s.result]}`;
+  $("ticker").textContent = `${mine ? "Toi" : firstName(game?.names?.[s.by])} → ${G.label(s.x, s.y)} : ${RESULT_TEXT[s.result]}`;
   let text = `${G.label(s.x, s.y)} : ${RESULT_TEXT[s.result]}`;
   if (s.kind === "line") text = `Torpille ligne ${s.y + 1} → ${text}`;
   if (s.result === "sunk") text += ` ${mine ? "Tu as coulé le" : "Il a coulé ton"} ${shipName(s.sunk?.id, s.target)}.`;
@@ -595,7 +597,7 @@ function showEnd(g) {
   if (!game || game.status !== "finished") return;
   const win = g.winner === me.uid, opp = opponent();
   setLayer(false); $("weapons-panel").hidden = true;
-  $("end-emoji").textContent = win ? "🏆" : "🌊";
+  $("end-emoji").innerHTML = icon(win ? "trophy" : "waves");
   $("end-title").textContent = win ? "Victoire !" : "Défaite…";
   $("end-sub").textContent = win
     ? `Tu as coulé toute la flotte ${nation(nationOf(opp)).flag} de ${firstName(g.names?.[opp])}.`
@@ -604,7 +606,7 @@ function showEnd(g) {
   const hits = mineShots.filter((s) => s.result !== "miss").length;
   const lost = sunkOf(me.uid).size;
   $("end-stats").innerHTML = `<div><b>${mineShots.length}</b><small>tirs</small></div><div><b>${mineShots.length ? Math.round((hits / mineShots.length) * 100) : 0} %</b><small>précision</small></div><div><b>${G.FLEET.length - lost}/${G.FLEET.length}</b><small>navires sauvés</small></div>`;
-  $("end-replay").textContent = solo ? "🔁 Rejouer" : "🔁 Nouvelle partie à deux";
+  $("end-replay").innerHTML = icon("replay") + (solo ? " Rejouer" : " Nouvelle partie à deux");
   // pluie de confettis ou de bulles
   const fx = $("end-fx"); fx.innerHTML = "";
   const items = win ? ["🎉", "⭐", "🎊", "✨", "⚓"] : ["🫧", "💧", "🫧"];
@@ -792,9 +794,9 @@ function setArmed(wid) {
   armed = wid;
   const fab = $("fab-weapons");
   fab.classList.toggle("armed", !!wid);
-  fab.querySelector(".fab-ico").textContent = wid ? G.weapon(wid).icon : "⚡";
+  fab.querySelector(".fab-ico").innerHTML = icon(wid || "zap");
   $("board-enemy").dataset.armed = wid || "";
-  if (wid) $("ticker").textContent = `${G.weapon(wid).icon} ${G.weapon(wid).name} armée : ${wid === "line" ? "touche une case de la ligne à balayer" : "touche la case visée"} (⚡ pour annuler)`;
+  if (wid) $("ticker").textContent = `${G.weapon(wid).icon} ${G.weapon(wid).name} armée : ${wid === "line" ? "touche une case de la ligne à balayer" : "touche la case visée"} (touche le bouton éclair pour annuler)`;
 }
 async function useInstant(wid) {
   const patch = useWeaponPatch(me.uid, wid);
@@ -820,7 +822,7 @@ function renderWeapons() {
     b.className = "weapon" + (ok ? "" : " off") + (armed === w.id ? " sel" : "");
     const state = sunk ? "navire coulé" : uses <= 0 ? "épuisée" : `×${uses}`;
     b.innerHTML = `<span class="w-ico"></span><span class="w-txt"><b></b><small></small><small class="w-ship"></small></span><span class="w-uses"></span>`;
-    b.querySelector(".w-ico").textContent = w.icon;
+    b.querySelector(".w-ico").innerHTML = icon(w.id);
     b.querySelector("b").textContent = w.name;
     b.querySelector("small").textContent = w.desc;
     b.querySelector(".w-ship").textContent = shipName(w.slot, me.uid);

@@ -5,24 +5,24 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Touché Coulé</title>
   <meta name="description" content="Bataille navale à deux joueurs, en ligne, avec des animations.">
-  <meta name="theme-color" content="#0b2540">
+  <meta name="theme-color" content="#e6ebf1">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon-192.png">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <link rel="stylesheet" href="styles.css?v=19">
-  <script type="module" src="app.js?v=19"></script>
+  <link rel="stylesheet" href="styles.css?v=20">
+  <script type="module" src="app.js?v=20"></script>
 </head>
 <body>
   <header class="topbar">
     <div class="brand">
-      <button id="btn-menu" class="icon-btn burger" aria-label="Menu">☰<span id="menu-dot" class="dot" hidden></span></button>
-      <button id="btn-home" class="icon-btn home" aria-label="Accueil" title="Accueil">🏠</button>
-      <h1>⚓ Touché Coulé</h1>
+      <button id="btn-menu" class="icon-btn burger" aria-label="Menu"><i data-i="menu"></i><span id="menu-dot" class="dot" hidden></span></button>
+      <button id="btn-home" class="icon-btn home" aria-label="Accueil" title="Accueil"><i data-i="home"></i></button>
+      <h1><i data-i="anchor"></i> Touché Coulé</h1>
     </div>
     <div class="topbar-actions">
-      <button id="btn-install" class="icon-btn" hidden title="Installer l'application" aria-label="Installer">📲</button>
+      <button id="btn-install" class="icon-btn" hidden title="Installer l'application" aria-label="Installer"><i data-i="download"></i></button>
       <img id="me-photo" class="avatar" alt="" hidden>
     </div>
   </header>
@@ -38,14 +38,14 @@
     <section id="screen-lobby" class="screen" hidden>
       <!-- Reprendre -->
       <div id="resume-card" class="card hero" hidden>
-        <h2>▶️ Reprendre</h2>
+        <h2><i data-i="play"></i> Reprendre</h2>
         <div id="resume-list" class="resume-list"></div>
       </div>
 
       <!-- Compte -->
       <div id="account-guest" class="card account" hidden>
         <div class="account-text">
-          <h3>🔐 Connexion Google</h3>
+          <h3><i data-i="lock"></i> Connexion Google</h3>
           <p>Connecte-toi pour <b>sauvegarder tes parties</b> dans ton compte et <b>jouer à deux</b>. Pas besoin de compte pour jouer contre l'ordi.</p>
         </div>
         <button id="btn-login" class="btn primary"><span class="g">G</span> Se connecter avec Google</button>
@@ -61,15 +61,15 @@
 
       <!-- Nouvelle partie -->
       <div class="card hero">
-        <h2>➕ Nouvelle partie</h2>
+        <h2><i data-i="plus"></i> Nouvelle partie</h2>
         <div class="big-choices">
-          <button id="btn-solo" class="big-btn"><span class="ico">🤖</span><b>Contre l'ordi</b><small>avec ou sans compte</small></button>
-          <button id="btn-new" class="big-btn"><span class="ico">👥</span><b>À deux</b><small>j'invite un ami</small></button>
+          <button id="btn-solo" class="big-btn"><span class="ico"><i data-i="bot"></i></span><b>Contre l'ordi</b><small>avec ou sans compte</small></button>
+          <button id="btn-new" class="big-btn"><span class="ico"><i data-i="users"></i></span><b>À deux</b><small>j'invite un ami</small></button>
         </div>
-        <label class="special-toggle"><input type="checkbox" id="chk-special"> <span>⚡ <b>Mode spécial</b> : chaque navire a une arme (brouillage, salve, torpille, sonar, tir bonus), perdue s'il coule</span></label>
-        <p id="duo-locked" class="locked" hidden>🔒 Pour jouer à deux, connecte-toi avec Google (en haut). Chaque joueur utilise son propre compte Gmail.</p>
+        <label class="special-toggle"><input type="checkbox" id="chk-special"> <span><i data-i="zap"></i> <b>Mode spécial</b> : chaque navire a une arme (brouillage, salve, torpille, sonar, tir bonus), perdue s'il coule</span></label>
+        <p id="duo-locked" class="locked" hidden><i data-i="lock"></i> Pour jouer à deux, connecte-toi avec Google (en haut). Chaque joueur utilise son propre compte Gmail.</p>
         <details class="more">
-          <summary>⚙️ Réglages contre l'ordi</summary>
+          <summary><i data-i="settings"></i> Réglages contre l'ordi</summary>
           <div class="row">
             <label class="nation-pick">Niveau :
               <select id="cpu-level" class="select">
@@ -91,18 +91,18 @@
     <!-- Partie -->
     <section id="screen-game" class="screen" hidden>
       <div class="hud">
-        <button id="btn-back" class="hud-btn" aria-label="Accueil" title="Accueil">🏠</button>
+        <button id="btn-back" class="hud-btn" aria-label="Accueil" title="Accueil"><i data-i="home"></i></button>
         <div class="hud-mid">
-          <div class="versus"><span id="vs-me"></span><b>VS</b><span id="vs-opp">…</span><span id="hud-special" class="hud-special" hidden title="Mode spécial">⚡</span></div>
+          <div class="versus"><span id="vs-me"></span><b>VS</b><span id="vs-opp">…</span><span id="hud-special" class="hud-special" hidden title="Mode spécial"><i data-i="zap"></i></span></div>
           <p id="status" class="status">Chargement…</p>
-          <button id="btn-invite" class="btn primary small" hidden>📨 Inviter mon adversaire</button>
-          <button id="btn-replay" class="btn primary small" hidden>🔁 Rejouer</button>
+          <button id="btn-invite" class="btn primary small" hidden><i data-i="send"></i> Inviter mon adversaire</button>
+          <button id="btn-replay" class="btn primary small" hidden><i data-i="replay"></i> Rejouer</button>
         </div>
-        <button id="btn-settings" class="hud-btn" aria-label="Réglages">⚙️</button>
+        <button id="btn-settings" class="hud-btn" aria-label="Réglages"><i data-i="settings"></i></button>
         <div id="settings" class="popover" hidden>
-          <label class="toggle"><input type="checkbox" id="chk-autofleet" checked> ⚓ Afficher ma flotte pendant le tour adverse</label>
+          <label class="toggle"><input type="checkbox" id="chk-autofleet" checked> <i data-i="anchor"></i> Afficher ma flotte pendant le tour adverse</label>
           <div class="sound-set">
-            <label class="toggle"><input type="checkbox" class="chk-sound"> 🔊 Son</label>
+            <label class="toggle"><input type="checkbox" class="chk-sound"> <i data-i="sound"></i> Son</label>
             <input type="range" class="vol" min="0" max="1" step="0.05" aria-label="Volume">
           </div>
         </div>
@@ -114,17 +114,17 @@
         <label class="nation-pick">Ma nation : <select id="nation-select" class="select"></select></label>
         <div id="fleet-picker" class="fleet-picker"></div>
         <div class="row">
-          <button id="btn-rotate" class="btn">↻ <span id="orient">horizontal</span></button>
-          <button id="btn-random" class="btn">🎲 Relancer</button>
-          <button id="btn-clear" class="btn">✋ Tout placer à la main</button>
-          <button id="btn-ready" class="btn primary" disabled>✅ Valider ma flotte</button>
+          <button id="btn-rotate" class="btn"><i data-i="rotate"></i> <span id="orient">horizontal</span></button>
+          <button id="btn-random" class="btn"><i data-i="dice"></i> Relancer</button>
+          <button id="btn-clear" class="btn"><i data-i="hand"></i> Tout placer à la main</button>
+          <button id="btn-ready" class="btn primary" disabled><i data-i="check"></i> Valider ma flotte</button>
         </div>
       </div>
 
       <div class="arena">
         <div id="enemy-wrap" class="board-wrap radar">
           <div class="board-head">
-            <h3>🎯 Zone ennemie <span id="flag-enemy" class="flag"></span></h3>
+            <h3><i data-i="target"></i> Zone ennemie <span id="flag-enemy" class="flag"></span></h3>
             <div id="enemy-fleet" class="fleet-status"></div>
           </div>
           <div class="board-stage">
@@ -138,9 +138,9 @@
 
         <div id="me-wrap" class="board-wrap">
           <div class="board-head">
-            <h3>⚓ Ma flotte <span id="flag-me" class="flag"></span></h3>
+            <h3><i data-i="anchor"></i> Ma flotte <span id="flag-me" class="flag"></span></h3>
             <div id="my-fleet" class="fleet-status"></div>
-            <button id="btn-close-fleet" class="hud-btn close" aria-label="Fermer">✕</button>
+            <button id="btn-close-fleet" class="hud-btn close" aria-label="Fermer"><i data-i="close"></i></button>
           </div>
           <div class="board-stage">
             <div id="board-me" class="board mine"></div>
@@ -155,13 +155,13 @@
       </div>
       <div id="backdrop" class="backdrop" hidden></div>
 
-      <button id="fab-weapons" class="fab fab-weapons" hidden aria-label="Armes spéciales"><span class="fab-ico">⚡</span><span id="weapons-badge" class="badge"></span></button>
+      <button id="fab-weapons" class="fab fab-weapons" hidden aria-label="Armes spéciales"><span class="fab-ico"><i data-i="zap"></i></span><span id="weapons-badge" class="badge"></span></button>
       <div id="weapons-panel" class="weapons-panel" hidden>
-        <h3>⚡ Armes spéciales</h3>
+        <h3><i data-i="zap"></i> Armes spéciales</h3>
         <div id="weapons-list" class="weapons-list"></div>
         <p id="weapons-hint" class="muted"></p>
       </div>
-      <button id="fab-fleet" class="fab fab-fleet" hidden aria-label="Ma flotte">⚓<span id="fab-badge" class="badge"></span></button>
+      <button id="fab-fleet" class="fab fab-fleet" hidden aria-label="Ma flotte"><i data-i="anchor"></i><span id="fab-badge" class="badge"></span></button>
     </section>
   </main>
 
@@ -171,51 +171,51 @@
     <div class="drawer-head">
       <img id="menu-photo" class="avatar" alt="" hidden>
       <b id="menu-name"></b>
-      <button id="btn-close-menu" class="hud-btn" aria-label="Fermer">✕</button>
+      <button id="btn-close-menu" class="hud-btn" aria-label="Fermer"><i data-i="close"></i></button>
     </div>
 
     <section id="invite" class="drawer-sec" hidden>
-      <h3>📨 Inviter à cette partie</h3>
+      <h3><i data-i="send"></i> Inviter à cette partie</h3>
       <p class="muted">Envoie ce lien à ton adversaire, il se connectera avec son propre compte Gmail.</p>
       <div class="invite-row">
         <input id="invite-link" readonly>
-        <button id="btn-share" class="btn">Partager</button>
+        <button id="btn-share" class="btn"><i data-i="share"></i> Partager</button>
       </div>
       <p class="muted">Code : <b id="invite-code"></b></p>
     </section>
 
     <section id="games-sec" class="drawer-sec">
-      <h3>🗂️ Mes parties</h3>
+      <h3><i data-i="folder"></i> Mes parties</h3>
       <ul id="game-list" class="game-list"><li class="muted">Aucune partie pour l'instant.</li></ul>
     </section>
 
     <section class="drawer-sec">
-      <h3>⚙️ Paramètres</h3>
+      <h3><i data-i="settings"></i> Paramètres</h3>
       <div class="sound-set">
-            <label class="toggle"><input type="checkbox" class="chk-sound"> 🔊 Son</label>
+            <label class="toggle"><input type="checkbox" class="chk-sound"> <i data-i="sound"></i> Son</label>
             <input type="range" class="vol" min="0" max="1" step="0.05" aria-label="Volume">
           </div>
     </section>
 
     <section class="drawer-sec drawer-actions">
-      <button id="menu-home" class="btn">🏠 Accueil</button>
-      <button id="menu-quick" class="btn">🤖 Partie rapide contre l'ordi</button>
-      <button id="menu-new" class="btn">⚓ Nouvelle partie à deux</button>
+      <button id="menu-home" class="btn"><i data-i="home"></i> Accueil</button>
+      <button id="menu-quick" class="btn"><i data-i="bot"></i> Partie rapide contre l'ordi</button>
+      <button id="menu-new" class="btn"><i data-i="users"></i> Nouvelle partie à deux</button>
       <button id="menu-login" class="btn primary"><span class="g">G</span> Se connecter pour jouer à deux</button>
-      <button id="btn-logout" class="btn">Déconnexion</button>
+      <button id="btn-logout" class="btn"><i data-i="logout"></i> Déconnexion</button>
     </section>
   </aside>
   <!-- Fin de partie -->
   <div id="end-overlay" class="end-overlay" hidden>
     <div class="end-fx" id="end-fx"></div>
     <div class="end-card">
-      <div id="end-emoji" class="end-emoji">🏆</div>
+      <div id="end-emoji" class="end-emoji"><i data-i="trophy"></i></div>
       <h2 id="end-title">Victoire !</h2>
       <p id="end-sub" class="muted"></p>
       <div id="end-stats" class="end-stats"></div>
       <div class="end-actions">
-        <button id="end-replay" class="btn primary">🔁 Rejouer</button>
-        <button id="end-quit" class="btn">🏠 Quitter</button>
+        <button id="end-replay" class="btn primary"><i data-i="replay"></i> Rejouer</button>
+        <button id="end-quit" class="btn"><i data-i="home"></i> Quitter</button>
       </div>
     </div>
   </div>
