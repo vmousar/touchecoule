@@ -533,3 +533,6 @@ html:not(.light) .status.myturn { background: #0f3d28; color: #3dfc9a; box-shado
 .wait-code { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 10px 12px; margin-bottom: 10px; border-radius: 12px; border: 1px dashed var(--accent); }
 .wait-code span { flex-basis: 100%; font-size: .85rem; color: var(--muted); }
 .wait-code .btn.small { margin: 0 0 0 auto; }
+
+/* Coordonnées en italique */
+.board .lbl { font-style: italic; font-weight: 700; }
