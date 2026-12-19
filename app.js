@@ -6,12 +6,12 @@ import {
   getFirestore, doc, collection, addDoc, setDoc, getDoc, getDocs, onSnapshot, query, where, orderBy,
   runTransaction, serverTimestamp, deleteDoc, updateDoc, writeBatch,
 } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
-import { firebaseConfig } from "./firebase-config.js?v=33";
-import * as G from "./game.js?v=33";
-import { sounds, isMuted, setMuted, getVolume, setVolume, unlock } from "./sounds.js?v=33";
-import { NATIONS, nation, shipInfo } from "./nations.js?v=33";
-import { shipSVG } from "./ships.js?v=33";
-import { icon, hydrateIcons } from "./icons.js?v=33";
+import { firebaseConfig } from "./firebase-config.js?v=34";
+import * as G from "./game.js?v=34";
+import { sounds, isMuted, setMuted, getVolume, setVolume, unlock } from "./sounds.js?v=34";
+import { NATIONS, nation, shipInfo } from "./nations.js?v=34";
+import { shipSVG } from "./ships.js?v=34";
+import { icon, hydrateIcons } from "./icons.js?v=34";
 hydrateIcons();
 
 const $ = (id) => document.getElementById(id);
@@ -269,6 +269,16 @@ document.querySelectorAll(".chk-notif").forEach((c) => (c.onchange = async (e) =
 }));
 refreshNotif();
 
+// Drapeau blanc : un appui arme, un second appui (dans les 3,5 s) confirme
+let flagTimer = null;
+$("btn-flag").onclick = (e) => {
+  e.stopPropagation();
+  const f = $("btn-flag");
+  if (f.classList.contains("armed")) { clearTimeout(flagTimer); f.classList.remove("armed"); $("toast").hidden = true; abandonGame(game, gameId); return; }
+  f.classList.add("armed"); navigator.vibrate?.(20);
+  toast(game?.status === "waiting" ? "Touche encore le drapeau pour annuler l'invitation" : "🏳️ Touche encore le drapeau blanc pour abandonner", 3500);
+  clearTimeout(flagTimer); flagTimer = setTimeout(() => f.classList.remove("armed"), 3500);
+};
 $("btn-abandon").onclick = (e) => { e.stopPropagation(); confirmAbandon($("btn-abandon"), () => { $("settings").hidden = true; abandonGame(game, gameId); }); };
 
 function goHome() {
@@ -830,7 +840,8 @@ document.addEventListener("visibilitychange", () => { if (document.visibilitySta
 // Le titre de l'onglet signale quand c'est à moi de jouer
 function updateTitle(g) {
   document.title = g?.status === "playing" && g.turn === me?.uid ? "🎯 À toi ! · Touché Coulé" : "Touché Coulé";
-  $("btn-abandon").hidden = !(g && (g.status === "playing" || g.status === "placing" || (g.status === "waiting" && !solo)));
+  $("btn-abandon").hidden = true; // l'abandon se fait avec le drapeau blanc du bandeau
+  $("btn-flag").hidden = !(g && (g.status === "playing" || g.status === "placing" || (g.status === "waiting" && !solo)));
   $("btn-abandon").textContent = g?.status === "waiting" ? "🗑️ Annuler l'invitation" : "🏳️ Abandonner la partie";
   if (onlineGames?.length && me && !me.guest) notifyTurns();
 }

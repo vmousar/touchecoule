@@ -547,3 +547,9 @@ html:not(.light) .status.myturn { background: #0f3d28; color: #3dfc9a; box-shado
 .btn.danger.armed, .link-btn.armed { background: #c0392b; color: #fff; border-color: #c0392b; }
 html.light .btn.danger { color: #c0392b; border-color: #c0392b88; }
 .toast.tap { cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+
+/* Drapeau blanc (abandon) */
+.hud-btn.flag { display: flex; align-items: center; justify-content: center; margin-left: auto; }
+.hud-btn.flag[hidden] { display: none; }
+.hud-btn.flag.armed { background: #c0392b; border-color: #ff8a73; animation: navpulse .8s infinite; }
+html.light .hud-btn.flag .ic path[fill] { fill: #fff; }
