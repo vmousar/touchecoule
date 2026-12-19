@@ -6,15 +6,27 @@ import {
   getFirestore, doc, collection, addDoc, setDoc, getDoc, onSnapshot, query, where, orderBy,
   runTransaction, serverTimestamp, deleteDoc,
 } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
-import { firebaseConfig } from "./firebase-config.js";
-import * as G from "./game.js";
-import { sounds, toggleMute, isMuted, unlock } from "./sounds.js";
+import { firebaseConfig } from "./firebase-config.js?v=5";
+import * as G from "./game.js?v=5";
+import { sounds, toggleMute, isMuted, unlock } from "./sounds.js?v=5";
 
 const $ = (id) => document.getElementById(id);
 const show = (screen) => document.querySelectorAll(".screen").forEach((s) => (s.hidden = s.id !== screen));
 
 // ---------- Service worker + installation ----------
-if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
+// Les erreurs inattendues s'affichent au lieu de « rien ne se passe »
+addEventListener("error", (e) => toast("Oups : " + (e.message || "erreur"), 5000));
+addEventListener("unhandledrejection", (e) => toast("Oups : " + (e.reason?.code || e.reason?.message || "erreur"), 5000));
+
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then((r) => r.update()).catch(() => {});
+  // Quand une nouvelle version de l'app est installée, on recharge une fois pour l'utiliser
+  let reloaded = false;
+  const hadController = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener("controllerchange", () => {
+    if (hadController && !reloaded) { reloaded = true; location.reload(); }
+  });
+}
 let installPrompt = null;
 addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); installPrompt = e; $("btn-install").hidden = false; });
 $("btn-install").onclick = async () => { if (!installPrompt) return; installPrompt.prompt(); installPrompt = null; $("btn-install").hidden = true; };
@@ -41,7 +53,7 @@ provider.setCustomParameters({ prompt: "select_account" });
 
 getRedirectResult(auth).catch((e) => toast("Connexion impossible : " + e.code));
 // Sur GitHub Pages, la fenêtre pop-up est la méthode la plus fiable ; la redirection sert de secours.
-$("btn-login").onclick = async () => {
+async function login() {
   try {
     await signInWithPopup(auth, provider);
   } catch (e) {
@@ -49,21 +61,39 @@ $("btn-login").onclick = async () => {
     else if (e.code === "auth/unauthorized-domain") toast("Ajoute ce domaine dans Firebase > Authentication > Paramètres > Domaines autorisés.", 6000);
     else if (e.code !== "auth/popup-closed-by-user" && e.code !== "auth/cancelled-popup-request") toast("Connexion impossible : " + e.code);
   }
-};
-$("btn-logout").onclick = () => { leaveGame(); signOut(auth); };
+}
+$("btn-login").onclick = login;
+$("menu-login").onclick = () => { setMenu(false); login(); };
+$("btn-logout").onclick = () => { setMenu(false); leaveGame(); history.pushState({}, "", location.pathname); signOut(auth); };
 
 let me = null;
 let unsubList = null;
+const GUEST = { uid: "moi", displayName: "Toi", photoURL: "", guest: true };
+let autoOpen = true; // à l'ouverture : on file directement sur la grille ennemie
 onAuthStateChanged(auth, (user) => {
-  if (!user && me?.guest) return;
-  me = user;
-  $("btn-logout").hidden = !user;
-  $("me-photo").hidden = !user?.photoURL;
-  if (user?.photoURL) $("me-photo").src = user.photoURL;
-  if (!user) { unsubList?.(); show("screen-login"); return; }
-  $("hello").textContent = `Bonjour ${firstName(user.displayName)} !`;
+  const wasGuestInSolo = me?.guest && solo;
+  me = user || GUEST;
+  const guest = !user;
+  $("btn-logout").hidden = guest;
+  $("menu-new").hidden = guest;
+  $("menu-login").hidden = !guest;
+  $("games-sec").hidden = guest;
+  $("login-card").hidden = !guest;
+  $("online-card").hidden = guest;
+  $("me-photo").hidden = $("menu-photo").hidden = !user?.photoURL;
+  if (user?.photoURL) $("me-photo").src = $("menu-photo").src = user.photoURL;
+  $("menu-name").textContent = guest ? "Invité" : user.displayName || "Joueur";
+  $("hello").textContent = `Bonjour ${firstName(me.displayName)} !`;
+  if (guest) {
+    unsubList?.(); unsubList = null;
+    if (new URLSearchParams(location.search).get("partie")) { toast("Connecte-toi avec Google pour rejoindre cette partie.", 5000); show("screen-lobby"); return; }
+    if (!gameId) quickSolo();
+    return;
+  }
+  if (wasGuestInSolo) leaveGame();
   watchMyGames();
-  route();
+  if (new URLSearchParams(location.search).get("partie")) { autoOpen = false; route(); }
+  else if (!gameId) autoOpen = true;
 });
 const firstName = (n) => (n || "Joueur").split(" ")[0];
 
@@ -73,6 +103,12 @@ function watchMyGames() {
   unsubList = onSnapshot(query(collection(db, "games"), where("players", "array-contains", me.uid)), (snap) => {
     const games = snap.docs.map((d) => ({ id: d.id, ...d.data() }))
       .sort((a, b) => (b.updatedAt?.toMillis?.() ?? 0) - (a.updatedAt?.toMillis?.() ?? 0));
+    if (autoOpen) {
+      autoOpen = false;
+      const active = games.find((g) => g.status === "playing" && g.turn === me.uid) || games.find((g) => g.status !== "finished");
+      if (active) openGame(active.id); else if (!gameId) quickSolo();
+    }
+    $("menu-dot").hidden = !games.some((g) => g.id !== gameId && g.status === "playing" && g.turn === me.uid);
     const ul = $("game-list"); ul.innerHTML = "";
     if (!games.length) { ul.innerHTML = '<li class="muted">Aucune partie pour l\'instant.</li>'; return; }
     for (const g of games) {
@@ -82,7 +118,7 @@ function watchMyGames() {
       info.textContent = `${opp ? "vs " + firstName(g.names?.[opp]) : "En attente d'adversaire"} — ${statusLabel(g)}`;
       const open = document.createElement("button");
       open.className = "btn"; open.textContent = "Ouvrir";
-      open.onclick = () => openGame(g.id);
+      open.onclick = () => { setMenu(false); openGame(g.id); };
       li.append(info, open);
       if (g.players[0] === me.uid && g.status !== "playing") {
         const del = document.createElement("button");
@@ -117,15 +153,12 @@ $("form-join").onsubmit = (e) => {
   const id = v.match(/[?&]partie=([\w-]+)/)?.[1] || v;
   if (id) openGame(id);
 };
-$("btn-back").onclick = () => {
-  const wasGuest = me?.guest;
-  leaveGame(); history.pushState({}, "", location.pathname);
-  if (wasGuest) { me = null; show("screen-login"); } else show("screen-lobby");
-};
+$("btn-back").onclick = () => { leaveGame(); history.pushState({}, "", location.pathname); show("screen-lobby"); };
 addEventListener("popstate", route);
 
 function route() {
   if (!me || me.guest) return;
+  setMenu(false);
   const id = new URLSearchParams(location.search).get("partie");
   if (id) openGame(id, false); else { leaveGame(); show("screen-lobby"); }
 }
@@ -201,6 +234,9 @@ function onGame(g) {
 
   // Invitation
   $("invite").hidden = g.status !== "waiting";
+  $("btn-invite").hidden = g.status !== "waiting";
+  $("btn-replay").hidden = g.status !== "finished";
+  $("btn-replay").textContent = solo ? "🔁 Rejouer" : "🏠 Nouvelle partie";
   if (g.status === "waiting") {
     const link = `${location.origin}${location.pathname}?partie=${gameId}`;
     $("invite-link").value = link; $("invite-code").textContent = gameId;
@@ -208,9 +244,15 @@ function onGame(g) {
   // Placement
   const needPlace = (g.status === "waiting" || g.status === "placing") && !g.ready?.[me.uid];
   $("placement").hidden = !needPlace;
-  if (needPlace && !placing.length && myFleet) placing = myFleet.map((s) => ({ ...s }));
+  if (needPlace && !placing.length) { placing = myFleet ? myFleet.map((s) => ({ ...s })) : G.randomFleet(); selected = null; }
 
-  $("voice-bar").hidden = !(g.status === "playing" && voiceSupported);
+  const screen = $("screen-game");
+  screen.classList.remove("phase-waiting", "phase-placing", "phase-playing", "phase-finished");
+  screen.classList.add("phase-" + g.status);
+  const inBattle = g.status === "playing" || g.status === "finished";
+  $("fab-fleet").hidden = !inBattle;
+  if (!inBattle) setLayer(false);
+  $("btn-mic").hidden = !(g.status === "playing" && voiceSupported);
 
   // Statut
   const st = $("status"); st.classList.remove("myturn");
@@ -246,7 +288,9 @@ async function loadOpponentFleet() {
 }
 
 function onShots(snap) {
+  const known = new Set(shots.map((s) => s.id));
   shots = snap.docs.map((d) => ({ id: d.id, ...d.data({ serverTimestamps: "estimate" }) }));
+  if (!firstShotsLoad) for (const s of shots) if (!known.has(s.id) && s.target === me.uid && s.result == null) { sounds.fire(); setTimeout(() => torpedo("me", s.x, s.y)); }
   for (const s of shots) {
     if (s.result == null || seenResults.has(s.id)) continue;
     seenResults.add(s.id);
@@ -264,7 +308,9 @@ function shipName(id) { return G.FLEET.find((f) => f.id === id)?.name ?? "navire
 function announce(s) {
   const mine = s.by === me.uid;
   ({ miss: sounds.miss, hit: sounds.hit, sunk: sounds.sunk })[s.result]();
-  flash(mine ? "board-enemy" : "board-me", s.x, s.y);
+  impact(mine ? "enemy" : "me", s.x, s.y, s.result);
+  if (!mine && s.result !== "miss") { const f = $("fab-fleet"); f.classList.remove("hurt"); void f.offsetWidth; f.classList.add("hurt"); }
+  $("ticker").textContent = `${mine ? "🎯 Toi" : (solo ? "🤖 " : "💣 ") + firstName(game?.names?.[s.by])} → ${G.label(s.x, s.y)} : ${RESULT_TEXT[s.result]}`;
   let text = `${G.label(s.x, s.y)} : ${RESULT_TEXT[s.result]}`;
   if (s.result === "sunk") text += ` ${mine ? "Tu as coulé son" : "Il a coulé ton"} ${shipName(s.sunk?.id).toLowerCase()}.`;
   toast((mine ? "Ton tir " : "Son tir ") + text);
@@ -282,9 +328,82 @@ function addLog(s) {
   $("log").prepend(li);
 }
 
-function flash(boardId, x, y) {
-  const c = $(boardId).querySelector(`[data-x="${x}"][data-y="${y}"]`);
-  if (!c) return; c.classList.remove("splash"); void c.offsetWidth; c.classList.add("splash");
+// ---------- Effets visuels ----------
+const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+function cellCenter(which, x, y) {
+  const board = $("board-" + which), fx = $("fx-" + which);
+  const c = board.querySelector(`.cell[data-x="${x}"][data-y="${y}"]`);
+  if (!c) return null;
+  const a = c.getBoundingClientRect(), b = fx.getBoundingClientRect();
+  return { x: a.left - b.left + a.width / 2, y: a.top - b.top + a.height / 2, w: b.width, h: b.height, size: a.width };
+}
+function spawn(which, cls, px, py, html = "") {
+  const el = document.createElement("div");
+  el.className = cls; el.style.left = px + "px"; el.style.top = py + "px"; el.innerHTML = html;
+  $("fx-" + which).append(el);
+  return el;
+}
+/** Torpille qui file vers la case visée (depuis le bas pour mes tirs, depuis le haut pour ceux de l'adversaire). */
+function torpedo(which, x, y) {
+  const t = cellCenter(which, x, y);
+  if (!t || reduceMotion) return;
+  const fromBottom = which === "enemy";
+  const sx = t.w / 2, sy = fromBottom ? t.h + 30 : -30;
+  const angle = Math.atan2(t.y - sy, t.x - sx) * 180 / Math.PI + 90;
+  const el = spawn(which, "torpedo", 0, 0);
+  el.animate([
+    { transform: `translate(${sx}px, ${sy}px) rotate(${angle}deg) scale(.7)`, opacity: .4 },
+    { transform: `translate(${t.x}px, ${t.y}px) rotate(${angle}deg) scale(1)`, opacity: 1 },
+  ], { duration: 600, easing: "cubic-bezier(.5,0,.9,.6)" }).onfinish = () => el.remove();
+}
+function particles(n, dist) {
+  let h = "";
+  for (let i = 0; i < n; i++) {
+    const a = (Math.PI * 2 * i) / n + Math.random() * .5, d = dist * (.5 + Math.random() * .6);
+    h += `<span class="p" style="--dx:${Math.cos(a) * d}px;--dy:${Math.sin(a) * d}px"></span>`;
+  }
+  return h;
+}
+function impact(which, x, y, result) {
+  const t = cellCenter(which, x, y);
+  if (!t || reduceMotion) return;
+  if (result === "miss") {
+    let drops = "";
+    for (let i = 0; i < 9; i++) { const a = Math.PI + (Math.PI * i) / 8, d = t.size * (.8 + Math.random() * .7); drops += `<span class="drop" style="--dx:${Math.cos(a) * d}px;--dy:${Math.sin(a) * d * .6}px"></span>`; }
+    const el = spawn(which, "splash", t.x, t.y, `<span class="wave"></span><span class="wave"></span><span class="wave"></span><span class="column"></span>${drops}`);
+    setTimeout(() => el.remove(), 1400);
+  } else {
+    const big = result === "sunk";
+    const el = spawn(which, "boom" + (big ? " big" : ""), t.x, t.y,
+      `<span class="flash"></span><span class="ring"></span><span class="smoke"></span>${particles(big ? 18 : 10, t.size * (big ? 2.6 : 1.6))}`);
+    setTimeout(() => el.remove(), 1800);
+    const wrap = $(which === "enemy" ? "enemy-wrap" : "me-wrap");
+    wrap.classList.remove("shake"); void wrap.offsetWidth; wrap.classList.add("shake");
+    if (big && navigator.vibrate) navigator.vibrate([60, 40, 120]);
+    else if (navigator.vibrate) navigator.vibrate(40);
+  }
+}
+
+// ---------- Calque « Ma flotte » ----------
+function setLayer(open) {
+  $("screen-game").classList.toggle("layer-open", open);
+  $("backdrop").hidden = !open;
+}
+$("fab-fleet").onclick = () => { unlock(); setLayer(!$("screen-game").classList.contains("layer-open")); sounds.place(); };
+$("btn-close-fleet").onclick = () => setLayer(false);
+$("backdrop").onclick = () => setLayer(false);
+$("btn-settings").onclick = (e) => { e.stopPropagation(); $("settings").hidden = !$("settings").hidden; };
+document.addEventListener("click", (e) => { if (!$("settings").contains(e.target) && e.target !== $("btn-settings")) $("settings").hidden = true; });
+
+function fleetStatus(el, sunkIds) {
+  el.innerHTML = "";
+  for (const f of G.FLEET) {
+    const d = document.createElement("span");
+    d.className = "ship-ico" + (sunkIds.has(f.id) ? " sunk" : "");
+    d.title = f.name + (sunkIds.has(f.id) ? " (coulé)" : "");
+    d.innerHTML = "<i></i>".repeat(f.size);
+    el.append(d);
+  }
 }
 
 // Le défenseur calcule lui-même le résultat des tirs reçus (sa flotte reste secrète).
@@ -318,6 +437,7 @@ async function fire(x, y) {
   if (shots.some((s) => s.by === me.uid && s.x === x && s.y === y)) { sounds.invalid(); toast(`Tu as déjà tiré en ${G.label(x, y)}`); return; }
   sounds.fire();
   stopListening();
+  torpedo("enemy", x, y);
   if (solo) return soloShot(me.uid, x, y);
   try {
     await addDoc(collection(db, "games", gameId, "shots"), {
@@ -366,6 +486,7 @@ function cpuPlay() {
   const remaining = myFleet.filter((f) => !f.cells.every(([x, y]) => hitKeys.has(G.key(x, y)))).map((f) => f.cells.length);
   const { x, y } = G.cpuPickShot(known, solo.level, remaining);
   sounds.fire();
+  torpedo("me", x, y);
   soloShot("cpu", x, y);
 }
 
@@ -391,12 +512,28 @@ function soloShot(by, x, y) {
 }
 
 $("btn-solo").onclick = () => startSolo($("cpu-level").value);
-$("btn-solo-guest").onclick = () => {
-  me = { uid: "moi", displayName: "Toi", photoURL: "", guest: true };
-  startSolo($("cpu-level-guest").value);
-};
-$("cpu-level").value = $("cpu-level-guest").value = localStorage.getItem("tc-level") || "normal";
-for (const id of ["cpu-level", "cpu-level-guest"]) $(id).onchange = (e) => localStorage.setItem("tc-level", e.target.value);
+$("cpu-level").value = localStorage.getItem("tc-level") || "normal";
+$("cpu-level").onchange = (e) => localStorage.setItem("tc-level", e.target.value);
+
+/** Partie rapide contre l'ordi : flotte placée au hasard, il suffit de valider. */
+function quickSolo() {
+  startSolo(localStorage.getItem("tc-level") || "normal");
+}
+$("menu-quick").onclick = () => { setMenu(false); quickSolo(); };
+$("btn-replay").onclick = () => (solo ? quickSolo() : $("btn-back").onclick());
+
+// ---------- Menu ☰ ----------
+function setMenu(open) {
+  $("menu").classList.toggle("open", open);
+  $("menu").setAttribute("aria-hidden", open ? "false" : "true");
+  $("menu-backdrop").hidden = !open;
+}
+$("btn-menu").onclick = () => { unlock(); setMenu(!$("menu").classList.contains("open")); };
+$("btn-close-menu").onclick = () => setMenu(false);
+$("menu-backdrop").onclick = () => setMenu(false);
+$("menu-home").onclick = () => { setMenu(false); $("btn-back").onclick(); };
+$("menu-new").onclick = () => { setMenu(false); $("btn-new").onclick(); };
+$("btn-invite").onclick = () => setMenu(true);
 
 // ---------- Placement ----------
 function buildPicker() {
@@ -412,7 +549,7 @@ function buildPicker() {
   $("orient").textContent = horizontal ? "horizontal" : "vertical";
 }
 $("btn-rotate").onclick = () => { horizontal = !horizontal; sounds.place(); renderAll(); };
-$("btn-random").onclick = () => { placing = G.randomFleet(); sounds.place(); renderAll(); };
+$("btn-random").onclick = () => { placing = G.randomFleet(); selected = null; sounds.place(); renderAll(); };
 $("btn-clear").onclick = () => { placing = []; selected = G.FLEET[0].id; renderAll(); };
 $("btn-ready").onclick = async () => {
   if (!G.validateFleet(placing)) return;
@@ -498,7 +635,10 @@ function renderMine(isPlacing) {
   el.onpointerleave = isPlacing ? () => { hoverCell = null; updatePreview(); } : null;
   if (isPlacing) updatePreview();
   const sunkMine = shots.filter((s) => s.target === me.uid && s.result === "sunk").length;
-  $("my-left").textContent = myFleet ? `(${G.FLEET.length - sunkMine}/${G.FLEET.length} à flot)` : "";
+  const alive = G.FLEET.length - sunkMine;
+  $("fab-badge").textContent = `${alive}/${G.FLEET.length}`;
+  $("fab-badge").classList.toggle("low", alive <= 2);
+  fleetStatus($("my-fleet"), new Set(shots.filter((s) => s.target === me.uid && s.sunk).map((s) => s.sunk.id)));
 }
 
 // Aperçu du navire sous la souris (sans reconstruire la grille)
@@ -529,7 +669,7 @@ function renderEnemy() {
     if (last === s) c.classList.add("last");
   });
   const sunk = mine.filter((s) => s.result === "sunk").length;
-  $("enemy-left").textContent = game?.status === "playing" || game?.status === "finished" ? `(${G.FLEET.length - sunk}/${G.FLEET.length} à flot)` : "";
+  fleetStatus($("enemy-fleet"), new Set(mine.filter((s) => s.sunk).map((s) => s.sunk.id)));
 }
 
 $("btn-share").onclick = async () => {
@@ -563,23 +703,29 @@ function startListening() {
   rec.lang = "fr-FR"; rec.interimResults = false; rec.maxAlternatives = 5; rec.continuous = false;
   rec.onresult = (e) => {
     const alts = Array.from(e.results[0]).map((a) => a.transcript);
-    $("voice-heard").textContent = `Entendu : « ${alts[0]} »`;
+    heard(`« ${alts[0]} »`);
     for (const t of alts) {
       const c = G.parseCoordinate(t);
-      if (c) { $("voice-heard").textContent = `Entendu : « ${t} » → tir en ${G.label(c.x, c.y)}`; fire(c.x, c.y); return; }
+      if (c) { heard(`« ${t} » → ${G.label(c.x, c.y)}`); fire(c.x, c.y); return; }
     }
     sounds.invalid();
     toast("Je n'ai pas compris la case. Dis par exemple « B 7 ».");
   };
   rec.onerror = (e) => { if (e.error === "not-allowed") toast("Autorise le micro pour jouer à la voix."); };
   rec.onend = () => {
-    listening = false; $("btn-mic").classList.remove("listening"); $("btn-mic").textContent = "🎤 Annoncer ma cible";
+    listening = false; $("btn-mic").classList.remove("listening"); $("btn-mic").textContent = "🎤";
     if ($("chk-auto").checked && canFire()) setTimeout(startListening, 400);
   };
   try {
     rec.start(); listening = true;
-    $("btn-mic").classList.add("listening"); $("btn-mic").textContent = "🎙️ J'écoute…";
+    $("btn-mic").classList.add("listening"); $("btn-mic").textContent = "🎙️";
+    heard("J'écoute… dis une case, par exemple « B 7 »");
   } catch {}
+}
+let heardTimer;
+function heard(text) {
+  const el = $("voice-heard"); el.textContent = "🎤 " + text; el.hidden = false;
+  clearTimeout(heardTimer); heardTimer = setTimeout(() => (el.hidden = true), 3500);
 }
 function stopListening() { if (rec && listening) { try { rec.abort(); } catch {} } listening = false; }
 $("btn-mic").onclick = () => { unlock(); listening ? stopListening() : canFire() ? startListening() : toast("Attends ton tour !"); };

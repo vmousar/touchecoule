@@ -1,5 +1,5 @@
 // Service worker : l'app s'ouvre même sans réseau (le jeu en ligne, lui, a besoin d'Internet).
-const VERSION = "tc-v3";
+const VERSION = "tc-v4";
 const SHELL = [
   "./", "index.html", "styles.css", "app.js", "game.js", "sounds.js", "firebase-config.js",
   "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png",
@@ -24,7 +24,8 @@ self.addEventListener("fetch", (e) => {
   }
   // Fichiers de l'app : réseau d'abord (pour recevoir les mises à jour), cache si hors ligne
   if (url.origin === location.origin && !url.pathname.startsWith("/__/")) {
-    e.respondWith(fetch(e.request).then((res) => {
+    // "no-cache" : toujours redemander au serveur si le fichier a changé (évite un mélange ancienne/nouvelle version)
+    e.respondWith(fetch(e.request, { cache: "no-cache" }).then((res) => {
       if (res.ok) { const copy = res.clone(); caches.open(VERSION).then((c) => c.put(e.request, copy)); }
       return res;
     }).catch(() => caches.match(e.request, { ignoreSearch: true }).then((r) => r || caches.match("index.html"))));
