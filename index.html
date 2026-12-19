@@ -11,8 +11,8 @@
   <link rel="apple-touch-icon" href="icons/icon-192.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <link rel="stylesheet" href="styles.css?v=6">
-  <script type="module" src="app.js?v=6"></script>
+  <link rel="stylesheet" href="styles.css?v=7">
+  <script type="module" src="app.js?v=7"></script>
 </head>
 <body>
   <header class="topbar">
@@ -75,8 +75,7 @@
         </div>
         <button id="btn-settings" class="hud-btn" aria-label="Réglages">⚙️</button>
         <div id="settings" class="popover" hidden>
-          <label class="toggle"><input type="checkbox" id="chk-auto"> 🎤 Écoute automatique à mon tour</label>
-          <label class="toggle"><input type="checkbox" id="chk-speak" checked> 🗣️ Annonces vocales</label>
+          <label class="toggle"><input type="checkbox" id="chk-autofleet" checked> ⚓ Afficher ma flotte pendant le tour adverse</label>
         </div>
       </div>
 
@@ -128,8 +127,6 @@
       <div id="backdrop" class="backdrop" hidden></div>
 
       <button id="fab-fleet" class="fab fab-fleet" hidden aria-label="Ma flotte">⚓<span id="fab-badge" class="badge"></span></button>
-      <button id="btn-mic" class="fab fab-mic" hidden aria-label="Annoncer ma cible">🎤</button>
-      <p id="voice-heard" class="voice-heard" hidden></p>
     </section>
   </main>
 

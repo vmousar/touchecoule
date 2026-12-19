@@ -1,25 +1,22 @@
 # ⚓ Touché coulé
 
-Bataille navale **à deux joueurs en ligne**, chacun avec **son propre compte Gmail**, installable sur le téléphone (PWA), avec **bruitages** et **tir à la voix** (« B 7 », « J dix »…).
+Bataille navale **à deux joueurs en ligne**, chacun avec **son propre compte Gmail**, installable sur le téléphone (PWA), avec **bruitages** et **animations**.
 
 ## Comment on joue
 
-À l'ouverture, une partie rapide **contre l'ordi** démarre : ta flotte est placée au hasard (🎲 pour relancer, ou déplace tes navires à la main), tu valides et tu arrives sur la grille ennemie. Le bouton flottant ⚓ affiche ta flotte en calque, 🎤 sert à tirer à la voix, et le menu ☰ contient tes parties, le lien d'invitation et la connexion Google. Le niveau de l'ordi (facile, normal, difficile) se choisit dans 🏠 Accueil. Ça marche sans compte et hors ligne.
+À l'ouverture, une partie rapide **contre l'ordi** démarre : ta flotte est placée au hasard (🎲 pour relancer, ou déplace tes navires à la main), tu valides et tu arrives sur la grille ennemie. Le bouton flottant ⚓ affiche ta flotte en calque, et le menu ☰ contient tes parties, le lien d'invitation et la connexion Google. Le niveau de l'ordi (facile, normal, difficile) se choisit dans 🏠 Accueil. Ça marche sans compte et hors ligne.
 
 **À deux :**
 
 1. Le joueur 1 se connecte avec Google et touche **Nouvelle partie**.
 2. Il envoie le lien d'invitation (bouton **Partager**) au joueur 2, qui se connecte avec **son** compte Gmail.
 3. Chacun place ses 5 navires (ou **Aléatoire**) puis touche **Je suis prêt**.
-4. À ton tour, touche une case de la grille ennemie… ou appuie sur **🎤 Annoncer ma cible** et dis la case.
-   Coche **Écoute automatique** pour que le micro s'ouvre tout seul à chaque tour.
+4. À ton tour, touche une case de la grille ennemie. Pendant le tour adverse, ta flotte s'affiche toute seule (désactivable dans ⚙️).
 5. Le premier qui coule toute la flotte adverse gagne. À la fin, les navires restants de l'adversaire sont révélés.
 
 **Nations** : France, Russie, États-Unis, Royaume-Uni, Allemagne, Japon, Chine, Italie et Inde, chacune avec ses vrais navires (dessinés en SVG dans `ships.js`, noms dans `nations.js`). En solo, la France affronte la Russie par défaut ; à deux, chacun choisit sa nation au moment de placer sa flotte.
 
 Flotte : porte-avions (5), croiseur (4), contre-torpilleur (3), sous-marin (3), torpilleur (2). Les navires ne peuvent pas se toucher. Quand tu touches, tu rejoues.
-
-**Voix** : la dictée marche sur Chrome (Android, ordinateur) et Safari (iPhone). Pas sur Firefox. L'app annonce aussi à voix haute « touché », « coulé », « à l'eau » (désactivable).
 
 ## Mise en ligne (une seule fois, ~10 minutes)
 
@@ -46,8 +43,8 @@ C'est fini : ouvre l'adresse sur ton téléphone, puis **Ajouter à l'écran d'a
 | Fichier | Rôle |
 |---|---|
 | `index.html`, `styles.css` | Interface |
-| `app.js` | Connexion Google, parties en temps réel (Firestore), placement, tirs, voix |
-| `game.js` | Règles du jeu et compréhension des cases dictées (sans dépendance, testé) |
+| `app.js` | Connexion Google, parties en temps réel (Firestore), placement, tirs, animations |
+| `game.js` | Règles du jeu et IA de l'ordi (sans dépendance, testé) |
 | `sounds.js` | Bruitages générés avec Web Audio (tir, plouf, explosion, coulé, victoire…) |
 | `manifest.webmanifest`, `sw.js`, `icons/` | Ce qui rend l'app installable et utilisable hors ligne |
 | `firestore.rules` | Sécurité : chaque flotte n'est lisible que par son propriétaire |

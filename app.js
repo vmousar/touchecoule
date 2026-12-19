@@ -6,11 +6,11 @@ import {
   getFirestore, doc, collection, addDoc, setDoc, getDoc, onSnapshot, query, where, orderBy,
   runTransaction, serverTimestamp, deleteDoc,
 } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
-import { firebaseConfig } from "./firebase-config.js?v=6";
-import * as G from "./game.js?v=6";
-import { sounds, toggleMute, isMuted, unlock } from "./sounds.js?v=6";
-import { NATIONS, nation, shipInfo } from "./nations.js?v=6";
-import { shipSVG } from "./ships.js?v=6";
+import { firebaseConfig } from "./firebase-config.js?v=7";
+import * as G from "./game.js?v=7";
+import { sounds, toggleMute, isMuted, unlock } from "./sounds.js?v=7";
+import { NATIONS, nation, shipInfo } from "./nations.js?v=7";
+import { shipSVG } from "./ships.js?v=7";
 
 const $ = (id) => document.getElementById(id);
 const show = (screen) => document.querySelectorAll(".screen").forEach((s) => (s.hidden = s.id !== screen));
@@ -198,7 +198,7 @@ let lastStatus = null, lastTurn = null;
 function leaveGame() {
   unsubGame?.(); unsubShots?.(); unsubGame = unsubShots = null;
   clearTimeout(cpuTimer); solo = null;
-  stopListening();
+  clearTimeout(layerTimer); autoLayerOpen = false;
   gameId = game = myFleet = oppFleet = null; shots = [];
 }
 
@@ -280,7 +280,6 @@ function onGame(g) {
   const inBattle = g.status === "playing" || g.status === "finished";
   $("fab-fleet").hidden = !inBattle;
   if (!inBattle) setLayer(false);
-  $("btn-mic").hidden = !(g.status === "playing" && voiceSupported);
 
   // Statut
   const st = $("status"); st.classList.remove("myturn");
@@ -293,16 +292,16 @@ function onGame(g) {
     st.textContent = g.winner === me.uid ? "🏆 Victoire ! Tu as coulé toute sa flotte." : "💥 Défaite… ta flotte est au fond de l'eau.";
     if (prevStatus && prevStatus !== "finished") {
       (g.winner === me.uid ? sounds.win : sounds.lose)();
-      say(g.winner === me.uid ? "Victoire !" : "Défaite.");
     }
     loadOpponentFleet();
   }
 
   if (g.status === "playing" && g.turn === me.uid && (prevTurn !== me.uid || prevStatus !== "playing") && prevStatus) {
     if (prevStatus !== "playing" || prevTurn) setTimeout(sounds.yourTurn, 900);
-    if ($("chk-auto").checked) setTimeout(startListening, 1800);
   }
-  if (g.turn !== me.uid) stopListening();
+  autoFleetLayer(g, prevStatus, prevTurn);
+  updateTitle(g);
+  keepAwake(g.status === "playing");
 
   renderAll();
   resolvePending();
@@ -343,10 +342,8 @@ function announce(s) {
   let text = `${G.label(s.x, s.y)} : ${RESULT_TEXT[s.result]}`;
   if (s.result === "sunk") text += ` ${mine ? "Tu as coulé le" : "Il a coulé ton"} ${shipName(s.sunk?.id, s.target)}.`;
   toast((mine ? "Ton tir " : "Son tir ") + text);
-  setTimeout(() => say(`${spokenLabel(s.x, s.y)}, ${RESULT_TEXT[s.result].replace("!", "")}`), 700);
   addLog(s);
 }
-const spokenLabel = (x, y) => `${G.LETTERS[x]} ${y + 1}`;
 
 function addLog(s) {
   const li = document.createElement("li");
@@ -414,13 +411,54 @@ function impact(which, x, y, result) {
 }
 
 // ---------- Calque « Ma flotte » ----------
-function setLayer(open) {
+// Pendant le tour adverse, ma flotte s'affiche toute seule ; elle se referme quand c'est à moi.
+let layerTimer = null, autoLayerOpen = false;
+const autoFleetOn = () => $("chk-autofleet").checked;
+$("chk-autofleet").checked = localStorage.getItem("tc-autofleet") !== "0";
+$("chk-autofleet").onchange = (e) => localStorage.setItem("tc-autofleet", e.target.checked ? "1" : "0");
+const layerIsOpen = () => $("screen-game").classList.contains("layer-open");
+function autoFleetLayer(g, prevStatus, prevTurn) {
+  if (!autoFleetOn() || !prevStatus) return;
+  const myTurn = g.turn === me.uid;
+  if (g.status === "playing" && g.turn !== prevTurn) {
+    clearTimeout(layerTimer);
+    if (!myTurn && !layerIsOpen()) {
+      // on laisse le temps de voir le résultat de mon tir, puis on bascule sur ma flotte
+      layerTimer = setTimeout(() => { if (game?.turn !== me.uid && game?.status === "playing") { setLayer(true, true); } }, 1100);
+    } else if (myTurn && autoLayerOpen) {
+      // on laisse voir le tir adverse retomber, puis retour sur la grille ennemie
+      layerTimer = setTimeout(() => { if (autoLayerOpen) setLayer(false); }, 1500);
+    }
+  } else if (g.status === "finished" && prevStatus === "playing" && autoLayerOpen) {
+    clearTimeout(layerTimer);
+    layerTimer = setTimeout(() => { if (autoLayerOpen) setLayer(false); }, 2500);
+  }
+}
+function setLayer(open, auto = false) {
+  autoLayerOpen = open && auto;
   $("screen-game").classList.toggle("layer-open", open);
   $("backdrop").hidden = !open;
 }
-$("fab-fleet").onclick = () => { unlock(); setLayer(!$("screen-game").classList.contains("layer-open")); sounds.place(); };
-$("btn-close-fleet").onclick = () => setLayer(false);
-$("backdrop").onclick = () => setLayer(false);
+$("fab-fleet").onclick = () => { unlock(); clearTimeout(layerTimer); setLayer(!layerIsOpen()); sounds.place(); };
+$("btn-close-fleet").onclick = () => { clearTimeout(layerTimer); setLayer(false); };
+$("backdrop").onclick = () => { clearTimeout(layerTimer); setLayer(false); };
+
+// ---------- Petits plus ----------
+// L'écran reste allumé pendant une partie
+let wakeLock = null;
+async function keepAwake(on) {
+  try {
+    if (on && !wakeLock && "wakeLock" in navigator && document.visibilityState === "visible") {
+      wakeLock = await navigator.wakeLock.request("screen");
+      wakeLock.addEventListener("release", () => (wakeLock = null));
+    } else if (!on && wakeLock) { await wakeLock.release(); wakeLock = null; }
+  } catch {}
+}
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && game?.status === "playing") keepAwake(true); });
+// Le titre de l'onglet signale quand c'est à moi de jouer
+function updateTitle(g) {
+  document.title = g?.status === "playing" && g.turn === me?.uid ? "🎯 À toi ! · Touché coulé" : "Touché coulé";
+}
 $("btn-settings").onclick = (e) => { e.stopPropagation(); $("settings").hidden = !$("settings").hidden; };
 document.addEventListener("click", (e) => { if (!$("settings").contains(e.target) && e.target !== $("btn-settings")) $("settings").hidden = true; });
 
@@ -465,7 +503,6 @@ async function fire(x, y) {
   if (!canFire()) { if (game?.status === "playing") toast("Ce n'est pas ton tour"); return; }
   if (shots.some((s) => s.by === me.uid && s.x === x && s.y === y)) { sounds.invalid(); toast(`Tu as déjà tiré en ${G.label(x, y)}`); return; }
   sounds.fire();
-  stopListening();
   torpedo("enemy", x, y);
   if (solo) return soloShot(me.uid, x, y);
   try {
@@ -503,7 +540,7 @@ function soloUpdate(patch) {
   onGame(g);
   if (g.status === "playing" && g.turn === "cpu") {
     clearTimeout(cpuTimer);
-    cpuTimer = setTimeout(cpuPlay, 1300 + Math.random() * 900);
+    cpuTimer = setTimeout(cpuPlay, (autoFleetOn() && !layerIsOpen() ? 1900 : 1100) + Math.random() * 600);
   }
 }
 
@@ -747,55 +784,3 @@ $("btn-share").onclick = async () => {
   if (navigator.share) { try { await navigator.share({ title: "Touché coulé", text: "Viens jouer à la bataille navale contre moi !", url }); } catch {} }
   else { await navigator.clipboard.writeText(url); toast("Lien copié !"); }
 };
-
-// ---------- Voix : dicter sa cible + annonces ----------
-const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-const voiceSupported = !!SR;
-let rec = null, listening = false;
-const speakOn = () => $("chk-speak").checked;
-$("chk-auto").checked = localStorage.getItem("tc-auto") === "1";
-$("chk-speak").checked = localStorage.getItem("tc-speak") !== "0";
-$("chk-auto").onchange = (e) => { localStorage.setItem("tc-auto", e.target.checked ? "1" : "0"); if (e.target.checked && canFire()) startListening(); };
-$("chk-speak").onchange = (e) => localStorage.setItem("tc-speak", e.target.checked ? "1" : "0");
-
-function say(text) {
-  if (!speakOn() || isMuted() || !("speechSynthesis" in window)) return;
-  const u = new SpeechSynthesisUtterance(text);
-  u.lang = "fr-FR"; u.rate = 1.05;
-  const v = speechSynthesis.getVoices().find((v) => v.lang?.startsWith("fr"));
-  if (v) u.voice = v;
-  speechSynthesis.speak(u);
-}
-
-function startListening() {
-  if (!voiceSupported || listening || !canFire()) return;
-  rec = new SR();
-  rec.lang = "fr-FR"; rec.interimResults = false; rec.maxAlternatives = 5; rec.continuous = false;
-  rec.onresult = (e) => {
-    const alts = Array.from(e.results[0]).map((a) => a.transcript);
-    heard(`« ${alts[0]} »`);
-    for (const t of alts) {
-      const c = G.parseCoordinate(t);
-      if (c) { heard(`« ${t} » → ${G.label(c.x, c.y)}`); fire(c.x, c.y); return; }
-    }
-    sounds.invalid();
-    toast("Je n'ai pas compris la case. Dis par exemple « B 7 ».");
-  };
-  rec.onerror = (e) => { if (e.error === "not-allowed") toast("Autorise le micro pour jouer à la voix."); };
-  rec.onend = () => {
-    listening = false; $("btn-mic").classList.remove("listening"); $("btn-mic").textContent = "🎤";
-    if ($("chk-auto").checked && canFire()) setTimeout(startListening, 400);
-  };
-  try {
-    rec.start(); listening = true;
-    $("btn-mic").classList.add("listening"); $("btn-mic").textContent = "🎙️";
-    heard("J'écoute… dis une case, par exemple « B 7 »");
-  } catch {}
-}
-let heardTimer;
-function heard(text) {
-  const el = $("voice-heard"); el.textContent = "🎤 " + text; el.hidden = false;
-  clearTimeout(heardTimer); heardTimer = setTimeout(() => (el.hidden = true), 3500);
-}
-function stopListening() { if (rec && listening) { try { rec.abort(); } catch {} } listening = false; }
-$("btn-mic").onclick = () => { unlock(); listening ? stopListening() : canFire() ? startListening() : toast("Attends ton tour !"); };
