@@ -141,11 +141,52 @@ function splash() {
   for (let i = 0; i < 6; i++) burst(white, t + 0.25 + Math.random() * 0.5, { type: "bandpass", f0: 2500 + Math.random() * 3000, f1: 1500, q: 4, peak: 0.12 + Math.random() * 0.12, attack: 0.001, decay: 0.03 });
 }
 
+/** Missile : allumage « fsshh », propulsion, sifflement qui descend pendant le vol (~0,6 s). */
+function missile(dur = 0.62) {
+  const a = audio(), t = a.currentTime + 0.005;
+  const { brown, white } = buffers(a);
+  // allumage : souffle dont la fréquence monte
+  const ign = a.createBufferSource(); ign.buffer = white;
+  const bf = a.createBiquadFilter(); bf.type = "bandpass"; bf.Q.value = 0.9;
+  bf.frequency.setValueAtTime(600, t); bf.frequency.exponentialRampToValueAtTime(3500, t + 0.18);
+  const ig = a.createGain(); ig.gain.setValueAtTime(0.0001, t); ig.gain.exponentialRampToValueAtTime(0.9, t + 0.03); ig.gain.exponentialRampToValueAtTime(0.25, t + 0.25); ig.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  ign.connect(bf).connect(ig).connect(master); ign.start(t, Math.random()); ign.stop(t + dur + 0.05);
+  // propulsion : grondement qui tremble
+  const roar = a.createBufferSource(); roar.buffer = brown;
+  const lp = a.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 900;
+  const rg = a.createGain(); rg.gain.setValueAtTime(0.0001, t); rg.gain.exponentialRampToValueAtTime(0.8, t + 0.05); rg.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  const lfo = a.createOscillator(); lfo.frequency.value = 23; const lg = a.createGain(); lg.gain.value = 0.25; lfo.connect(lg).connect(rg.gain);
+  roar.connect(lp).connect(rg).connect(master); roar.start(t, Math.random()); roar.stop(t + dur + 0.05); lfo.start(t); lfo.stop(t + dur + 0.05);
+  // sifflement de vol (effet Doppler : il descend)
+  const o = a.createOscillator(); o.type = "triangle";
+  o.frequency.setValueAtTime(2100, t + 0.08); o.frequency.exponentialRampToValueAtTime(650, t + dur);
+  const og = a.createGain(); og.gain.setValueAtTime(0.0001, t); og.gain.exponentialRampToValueAtTime(0.14, t + 0.15); og.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(og).connect(master); o.start(t); o.stop(t + dur + 0.05);
+}
+/** Torpille sous-marine : « clonk » de lancement, souffle sourd et bulles (~0,85 s). */
+function torpedoRun(dur = 0.9) {
+  const a = audio(), t = a.currentTime + 0.005;
+  const { brown, white } = buffers(a);
+  thump(t, { from: 120, to: 55, dur: 0.25, peak: 0.6 });
+  burst(white, t, { type: "lowpass", f0: 900, f1: 200, peak: 0.35, attack: 0.004, decay: 0.2 });
+  const src = a.createBufferSource(); src.buffer = brown;
+  const lp = a.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.setValueAtTime(350, t); lp.frequency.linearRampToValueAtTime(600, t + dur);
+  const g = a.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.9, t + 0.12); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  src.connect(lp).connect(g).connect(master); src.start(t, Math.random()); src.stop(t + dur + 0.05);
+  // hélice : bourdonnement grave
+  const o = a.createOscillator(); o.type = "sawtooth"; o.frequency.setValueAtTime(70, t); o.frequency.linearRampToValueAtTime(95, t + dur);
+  const of = a.createBiquadFilter(); of.type = "lowpass"; of.frequency.value = 250;
+  const og = a.createGain(); og.gain.setValueAtTime(0.0001, t); og.gain.exponentialRampToValueAtTime(0.2, t + 0.15); og.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(of).connect(og).connect(master); o.start(t); o.stop(t + dur + 0.05);
+  for (let i = 0; i < 7; i++) bloop(t + 0.1 + Math.random() * (dur - 0.2), { from: 180 + Math.random() * 200, to: 600 + Math.random() * 600, dur: 0.05 + Math.random() * 0.06, peak: 0.12 + Math.random() * 0.15 });
+}
+
 const play = (fn) => () => { if (muted) return; try { fn(); } catch {} };
 
 export const sounds = {
   // Départ du tir : sifflement descendant
-  fire: play(() => { tone(1400, 0.45, { type: "sawtooth", freqEnd: 300, gain: 0.08 }); noise(0.3, { filter: "highpass", freq: 3000, gain: 0.1 }); }),
+  fire: play(() => missile()),
+  torpedo: play(() => torpedoRun()),
   // Dans l'eau : plouf
   miss: play(() => splash()),
   // Touché : explosion

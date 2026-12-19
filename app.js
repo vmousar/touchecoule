@@ -6,12 +6,12 @@ import {
   getFirestore, doc, collection, addDoc, setDoc, getDoc, getDocs, onSnapshot, query, where, orderBy,
   runTransaction, serverTimestamp, deleteDoc, updateDoc, writeBatch,
 } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
-import { firebaseConfig } from "./firebase-config.js?v=27";
-import * as G from "./game.js?v=27";
-import { sounds, isMuted, setMuted, getVolume, setVolume, unlock } from "./sounds.js?v=27";
-import { NATIONS, nation, shipInfo } from "./nations.js?v=27";
-import { shipSVG } from "./ships.js?v=27";
-import { icon, hydrateIcons } from "./icons.js?v=27";
+import { firebaseConfig } from "./firebase-config.js?v=28";
+import * as G from "./game.js?v=28";
+import { sounds, isMuted, setMuted, getVolume, setVolume, unlock } from "./sounds.js?v=28";
+import { NATIONS, nation, shipInfo } from "./nations.js?v=28";
+import { shipSVG } from "./ships.js?v=28";
+import { icon, hydrateIcons } from "./icons.js?v=28";
 hydrateIcons();
 
 const $ = (id) => document.getElementById(id);
@@ -823,7 +823,7 @@ async function fire(x, y) {
 /** Animations de départ : torpilles, torpille qui file le long d'une ligne, ou onde sonar. */
 function launchFx(which, group) {
   if (group[0].kind === "sonar") { sounds.place(); return; }
-  sounds.fire();
+  if (group[0].kind === "line" || group[0].kind === "col") sounds.torpedo(); else sounds.fire();
   if (group[0].kind === "line") return lineTorpedo(which, group[0].y);
   if (group[0].kind === "col") return lineTorpedo(which, group[0].x, true);
   group.forEach((g, i) => setTimeout(() => torpedo(which, g.x, g.y), i * 70));
