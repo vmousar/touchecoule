@@ -11,8 +11,8 @@
   <link rel="apple-touch-icon" href="icons/icon-192.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <link rel="stylesheet" href="styles.css?v=8">
-  <script type="module" src="app.js?v=8"></script>
+  <link rel="stylesheet" href="styles.css?v=9">
+  <script type="module" src="app.js?v=9"></script>
 </head>
 <body>
   <header class="topbar">
@@ -36,30 +36,51 @@
 
     <!-- Accueil -->
     <section id="screen-lobby" class="screen" hidden>
-      <div id="login-card" class="card" hidden>
-        <h2>👥 Jouer à deux</h2>
-        <p>Connecte-toi avec ton compte Gmail, puis invite ton adversaire avec un lien.</p>
+      <!-- Compte -->
+      <div id="account-guest" class="card account" hidden>
+        <div class="account-text">
+          <h3>🔐 Connexion Google</h3>
+          <p>Connecte-toi pour <b>sauvegarder tes parties</b> dans ton compte et <b>jouer à deux</b>. Pas besoin de compte pour jouer contre l'ordi.</p>
+        </div>
         <button id="btn-login" class="btn primary"><span class="g">G</span> Se connecter avec Google</button>
       </div>
-      <div id="online-card" class="card" hidden>
-        <h2 id="hello">Bonjour !</h2>
-        <button id="btn-new" class="btn primary">⚓ Nouvelle partie à deux</button>
-        <form id="form-join" class="join">
-          <input id="join-code" placeholder="Code ou lien d'invitation" autocomplete="off" required>
-          <button class="btn">Rejoindre</button>
-        </form>
-      </div>
-      <div class="card">
-        <h3>🤖 Contre l'ordi</h3>
-        <div class="row">
-          <select id="cpu-level" class="select">
-            <option value="facile">Facile</option>
-            <option value="normal" selected>Normal</option>
-            <option value="difficile">Difficile</option>
-          </select>
-          <label class="nation-pick">Nation de l'ordi : <select id="cpu-nation" class="select"></select></label>
-          <button id="btn-solo" class="btn primary">Jouer contre l'ordi</button>
+      <div id="account-user" class="card account" hidden>
+        <img id="account-photo" class="avatar big" alt="" hidden>
+        <div class="account-text">
+          <h3 id="hello">Bonjour !</h3>
+          <p class="muted">Connecté avec Google : tes parties sont sauvegardées dans ton compte.</p>
         </div>
+        <button id="btn-logout2" class="link-btn">Déconnexion</button>
+      </div>
+
+      <!-- Contre l'ordi -->
+      <div class="card mode">
+        <h2>🤖 Contre l'ordi</h2>
+        <p class="muted">Disponible avec ou sans compte.</p>
+        <button id="btn-resume" class="btn primary" hidden>▶️ Reprendre ma partie en cours</button>
+        <div class="row">
+          <label class="nation-pick">Niveau :
+            <select id="cpu-level" class="select">
+              <option value="facile">Facile</option>
+              <option value="normal" selected>Normal</option>
+              <option value="difficile">Difficile</option>
+            </select>
+          </label>
+          <label class="nation-pick">Nation de l'ordi : <select id="cpu-nation" class="select"></select></label>
+        </div>
+        <button id="btn-solo" class="btn primary">⚓ Nouvelle partie contre l'ordi</button>
+      </div>
+
+      <!-- À deux -->
+      <div id="duo-card" class="card mode">
+        <h2>👥 À deux</h2>
+        <p id="duo-locked" class="locked" hidden>🔒 Connecte-toi avec Google (en haut) pour créer ou rejoindre une partie à deux. Chaque joueur utilise son propre compte Gmail.</p>
+        <p id="duo-help" class="muted" hidden>Crée une partie et envoie le lien à ton adversaire, ou colle le lien qu'il t'a envoyé.</p>
+        <button id="btn-new" class="btn primary">➕ Créer une partie et inviter</button>
+        <form id="form-join" class="join">
+          <input id="join-code" placeholder="Lien ou code d'invitation" autocomplete="off" required>
+          <button id="btn-join" class="btn">Rejoindre</button>
+        </form>
       </div>
     </section>
 

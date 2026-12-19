@@ -205,3 +205,15 @@ input { flex: 1; min-width: 0; }
 .enemy .cell.sunk { background: radial-gradient(circle, #ff7a3d99 0%, #0000 70%); }
 .flag { font-size: 1.1em; }
 .nation-pick { display: flex; align-items: center; gap: 8px; margin: 4px 0 10px; color: var(--muted); }
+/* ---------- Accueil ---------- */
+.account { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; border-color: #3a7fb5; }
+.account-text { flex: 1; min-width: 200px; }
+.account-text h3 { margin: 0 0 4px; }
+.account-text p { margin: 0; }
+.avatar.big { width: 44px; height: 44px; }
+.mode h2 { margin-bottom: 4px; }
+.mode > .muted { margin: 0 0 10px; }
+.mode > .btn { margin-top: 10px; width: 100%; }
+#btn-resume { margin: 0 0 6px; }
+.locked { margin: 0 0 10px; padding: 10px 12px; border-radius: 12px; background: #ffcc3318; border: 1px solid #ffcc3355; color: #ffe08a; }
+.mode.disabled .btn, .mode.disabled input { opacity: .45; }

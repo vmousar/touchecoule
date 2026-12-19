@@ -1,5 +1,5 @@
 // Service worker : l'app s'ouvre même sans réseau (le jeu en ligne, lui, a besoin d'Internet).
-const VERSION = "tc-v7";
+const VERSION = "tc-v8";
 const SHELL = [
   "./", "index.html", "styles.css", "app.js", "game.js", "sounds.js", "nations.js", "ships.js", "firebase-config.js",
   "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png",

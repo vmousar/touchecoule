@@ -6,11 +6,11 @@ import {
   getFirestore, doc, collection, addDoc, setDoc, getDoc, onSnapshot, query, where, orderBy,
   runTransaction, serverTimestamp, deleteDoc,
 } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
-import { firebaseConfig } from "./firebase-config.js?v=8";
-import * as G from "./game.js?v=8";
-import { sounds, toggleMute, isMuted, unlock } from "./sounds.js?v=8";
-import { NATIONS, nation, shipInfo } from "./nations.js?v=8";
-import { shipSVG } from "./ships.js?v=8";
+import { firebaseConfig } from "./firebase-config.js?v=9";
+import * as G from "./game.js?v=9";
+import { sounds, toggleMute, isMuted, unlock } from "./sounds.js?v=9";
+import { NATIONS, nation, shipInfo } from "./nations.js?v=9";
+import { shipSVG } from "./ships.js?v=9";
 
 const $ = (id) => document.getElementById(id);
 const show = (screen) => document.querySelectorAll(".screen").forEach((s) => (s.hidden = s.id !== screen));
@@ -66,6 +66,7 @@ async function login() {
 }
 $("btn-login").onclick = login;
 $("menu-login").onclick = () => { setMenu(false); login(); };
+$("btn-logout2").onclick = () => $("btn-logout").onclick();
 $("btn-logout").onclick = () => { setMenu(false); leaveGame(); history.pushState({}, "", location.pathname); signOut(auth); };
 
 let me = null;
@@ -81,8 +82,15 @@ onAuthStateChanged(auth, (user) => {
   $("menu-new").hidden = guest;
   $("menu-login").hidden = !guest;
   $("games-sec").hidden = false;
-  $("login-card").hidden = !guest;
-  $("online-card").hidden = guest;
+  $("account-guest").hidden = !guest;
+  $("account-user").hidden = guest;
+  $("account-photo").hidden = !user?.photoURL;
+  if (user?.photoURL) $("account-photo").src = user.photoURL;
+  // « À deux » : visible mais verrouillé tant qu'on n'est pas connecté
+  $("duo-locked").hidden = !guest;
+  $("duo-help").hidden = guest;
+  $("duo-card").classList.toggle("disabled", guest);
+  for (const id of ["btn-new", "join-code", "btn-join"]) $(id).disabled = guest;
   $("me-photo").hidden = $("menu-photo").hidden = !user?.photoURL;
   if (user?.photoURL) $("me-photo").src = $("menu-photo").src = user.photoURL;
   $("menu-name").textContent = guest ? "Invité" : user.displayName || "Joueur";
@@ -151,6 +159,8 @@ function watchMyGames() {
 function renderGameList() {
   const ul = $("game-list"); ul.innerHTML = "";
   const saved = loadSolo();
+  $("btn-resume").hidden = !saved || gameId === "solo";
+  $("btn-solo").classList.toggle("primary", $("btn-resume").hidden);
   if (saved) {
     const li = document.createElement("li");
     const info = document.createElement("span");
@@ -207,7 +217,7 @@ $("form-join").onsubmit = (e) => {
   const id = v.match(/[?&]partie=([\w-]+)/)?.[1] || v;
   if (id) openGame(id);
 };
-$("btn-back").onclick = () => { leaveGame(); history.pushState({}, "", location.pathname); show("screen-lobby"); };
+$("btn-back").onclick = () => { leaveGame(); history.pushState({}, "", location.pathname); show("screen-lobby"); renderGameList(); };
 addEventListener("popstate", route);
 
 function route() {
@@ -677,7 +687,19 @@ function soloShot(by, x, y) {
   }, 650);
 }
 
-$("btn-solo").onclick = () => startSolo($("cpu-level").value);
+$("btn-solo").onclick = () => {
+  if (loadSolo() && !confirmReplace()) return;
+  localStorage.setItem("tc-level", $("cpu-level").value);
+  startSolo($("cpu-level").value);
+};
+$("btn-resume").onclick = () => resumeSolo(loadSolo());
+// Une seule partie contre l'ordi à la fois : on prévient avant d'écraser celle en cours
+function confirmReplace() {
+  const b = $("btn-solo");
+  if (b.dataset.confirm) { delete b.dataset.confirm; b.textContent = "⚓ Nouvelle partie contre l'ordi"; return true; }
+  b.dataset.confirm = "1"; b.textContent = "⚠️ Ta partie en cours sera remplacée : touche encore pour confirmer";
+  return false;
+}
 $("cpu-level").value = localStorage.getItem("tc-level") || "normal";
 $("cpu-level").onchange = (e) => localStorage.setItem("tc-level", e.target.value);
 
