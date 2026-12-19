@@ -6,12 +6,12 @@ import {
   getFirestore, doc, collection, addDoc, setDoc, getDoc, getDocs, onSnapshot, query, where, orderBy,
   runTransaction, serverTimestamp, deleteDoc, updateDoc, writeBatch,
 } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
-import { firebaseConfig } from "./firebase-config.js?v=20";
-import * as G from "./game.js?v=20";
-import { sounds, isMuted, setMuted, getVolume, setVolume, unlock } from "./sounds.js?v=20";
-import { NATIONS, nation, shipInfo } from "./nations.js?v=20";
-import { shipSVG } from "./ships.js?v=20";
-import { icon, hydrateIcons } from "./icons.js?v=20";
+import { firebaseConfig } from "./firebase-config.js?v=22";
+import * as G from "./game.js?v=22";
+import { sounds, isMuted, setMuted, getVolume, setVolume, unlock } from "./sounds.js?v=22";
+import { NATIONS, nation, shipInfo } from "./nations.js?v=22";
+import { shipSVG } from "./ships.js?v=22";
+import { icon, hydrateIcons } from "./icons.js?v=22";
 hydrateIcons();
 
 const $ = (id) => document.getElementById(id);
@@ -454,6 +454,7 @@ function cellMarks(list) {
   for (const s of list) {
     if (s.kind === "sonar") continue;
     if (s.kind === "line" && s.result != null) for (let i = 0; i < s.x; i++) { const k = G.key(i, s.y); if (!m.has(k)) m.set(k, { ...s, x: i, result: "miss", trail: true }); }
+    if (s.kind === "col" && s.result != null) for (let i = 0; i < s.y; i++) { const k = G.key(s.x, i); if (!m.has(k)) m.set(k, { ...s, y: i, result: "miss", trail: true }); }
     m.set(G.key(s.x, s.y), s);
   }
   return m;
@@ -478,6 +479,7 @@ function announce(s) {
   $("ticker").textContent = `${mine ? "Toi" : firstName(game?.names?.[s.by])} → ${G.label(s.x, s.y)} : ${RESULT_TEXT[s.result]}`;
   let text = `${G.label(s.x, s.y)} : ${RESULT_TEXT[s.result]}`;
   if (s.kind === "line") text = `Torpille ligne ${s.y + 1} → ${text}`;
+  if (s.kind === "col") text = `Torpille colonne ${G.LETTERS[s.x]} → ${text}`;
   if (s.result === "sunk") text += ` ${mine ? "Tu as coulé le" : "Il a coulé ton"} ${shipName(s.sunk?.id, s.target)}.`;
   shotPopup(mine ? "enemy" : "me", s, text);
   addLog(s);
@@ -498,7 +500,7 @@ function addLog(s) {
   li.innerHTML = `<b></b> → ${G.label(s.x, s.y)} : `;
   li.querySelector("b").textContent = who;
   if (s.kind === "sonar") li.append(`🔍 sonar, ${s.count} case(s) de navire`);
-  else li.append((s.kind === "line" ? "➡️ " : "") + RESULT_TEXT[s.result] + (s.result === "sunk" ? ` (${shipName(s.sunk?.id, s.target)})` : ""));
+  else li.append((s.kind === "line" ? "➡️ " : s.kind === "col" ? "⬇️ " : "") + RESULT_TEXT[s.result] + (s.result === "sunk" ? ` (${shipName(s.sunk?.id, s.target)})` : ""));
   $("log").prepend(li);
 }
 
@@ -573,13 +575,14 @@ function impact(which, x, y, result) {
 }
 
 /** Torpille ligne : file de la colonne A jusqu'au bord, le long de la ligne choisie. */
-function lineTorpedo(which, y) {
-  const a = cellCenter(which, 0, y), b = cellCenter(which, 9, y);
+function lineTorpedo(which, n, col = false) {
+  const a = col ? cellCenter(which, n, 0) : cellCenter(which, 0, n), b = col ? cellCenter(which, n, 9) : cellCenter(which, 9, n);
   if (!a || reduceMotion) return;
   const el = spawn(which, "torpedo line", 0, 0);
+  const rot = col ? 180 : 90;
   el.animate([
-    { transform: `translate(${a.x - a.size}px, ${a.y}px) rotate(90deg)`, opacity: .3 },
-    { transform: `translate(${b.x}px, ${b.y}px) rotate(90deg)`, opacity: 1 },
+    { transform: `translate(${a.x - (col ? 0 : a.size)}px, ${a.y - (col ? a.size : 0)}px) rotate(${rot}deg)`, opacity: .3 },
+    { transform: `translate(${b.x}px, ${b.y}px) rotate(${rot}deg)`, opacity: 1 },
   ], { duration: 850, easing: "linear" }).onfinish = () => el.remove();
 }
 /** Onde sonar sur la zone 3×3. */
@@ -717,6 +720,7 @@ function resolvePending() {
         const res = r.results[i];
         const upd = { result: res.result, sunk: res.ship ? { id: res.ship.id, cells: G.encodeFleet([res.ship])[0].cells } : null };
         if (s.kind === "line") upd.x = res.x;
+        if (s.kind === "col") upd.y = res.y;
         if (s.kind === "sonar") upd.count = res.count;
         tx.update(refs[i], upd);
       });
@@ -736,7 +740,7 @@ async function fire(x, y) {
   if (armed === "salvo") {
     group = G.salvoCells(x, y).filter(([a, b]) => !done.has(G.key(a, b))).map(([a, b]) => ({ kind: "shot", x: a, y: b }));
     if (!group.length) { sounds.invalid(); toast("Toutes ces cases sont déjà visées"); return; }
-  } else if (armed === "line") group = [{ kind: "line", x: 0, y }];
+  } else if (armed === "line") group = lineDir === "col" ? [{ kind: "col", x, y: 0 }] : [{ kind: "line", x: 0, y }];
   else if (armed === "sonar") group = [{ kind: "sonar", x, y }];
   else {
     if (done.has(G.key(x, y))) { sounds.invalid(); toast(`Tu as déjà tiré en ${G.label(x, y)}`); return; }
@@ -762,6 +766,7 @@ function launchFx(which, group) {
   if (group[0].kind === "sonar") { sounds.place(); return; }
   sounds.fire();
   if (group[0].kind === "line") return lineTorpedo(which, group[0].y);
+  if (group[0].kind === "col") return lineTorpedo(which, group[0].x, true);
   group.forEach((g, i) => setTimeout(() => torpedo(which, g.x, g.y), i * 70));
 }
 
@@ -771,11 +776,13 @@ const specialOn = () => $("chk-special").checked;
 $("chk-special").checked = localStorage.getItem("tc-special") === "1";
 $("chk-special").onchange = (e) => localStorage.setItem("tc-special", e.target.checked ? "1" : "0");
 const sunkOf = (uid) => new Set(shots.filter((s) => s.target === uid && s.sunk).map((s) => s.sunk.id));
-const weaponReadyFor = (uid, wid) => G.weaponReady(wid, game?.weapons?.[uid], sunkOf(uid));
+const turnNo = (uid) => game?.turns?.[uid] ?? 0;
+const cooldownOf = (uid) => G.cooldownLeft(game?.weapons?.[uid], turnNo(uid));
+const weaponReadyFor = (uid, wid) => G.weaponReady(wid, game?.weapons?.[uid], sunkOf(uid), turnNo(uid));
 /** Champs de partie à modifier quand un joueur utilise une arme. */
 function useWeaponPatch(uid, wid) {
   usedSpecial = uid === me.uid ? true : usedSpecial;
-  const w = { ...(game.weapons?.[uid] || {}) }; w[wid] = (w[wid] || 0) - 1;
+  const w = { ...(game.weapons?.[uid] || {}) }; w[wid] = (w[wid] || 0) - 1; w.cd = turnNo(uid);
   const patch = { weapons: { ...game.weapons, [uid]: w } };
   if (wid === "jam") patch.jam = game.players.find((p) => p !== uid);
   if (wid === "precision") patch.bonus = uid;
@@ -790,13 +797,59 @@ function dotted(patch) {
   }
   return o;
 }
+// ---------- Visée des armes : aperçu de la zone, puis « Tirer » pour valider ----------
+let aim = null, lineDir = "row";
+function aimCells(wid, x, y) {
+  if (wid === "salvo") return G.salvoCells(x, y);
+  if (wid === "sonar") return G.zone3(x, y);
+  if (wid === "line") return [...Array(G.SIZE).keys()].map((i) => (lineDir === "col" ? [x, i] : [i, y]));
+  return [[x, y]];
+}
+function renderAim() {
+  const el = $("board-enemy");
+  el.querySelectorAll(".aim, .aim-center").forEach((c) => c.classList.remove("aim", "aim-center"));
+  const bar = $("aim-bar");
+  bar.hidden = !armed;
+  if (!armed) return;
+  $("aim-dir").hidden = armed !== "line";
+  $("aim-dir").innerHTML = lineDir === "col" ? "⬇️ Colonne" : "➡️ Ligne";
+  const w = G.weapon(armed);
+  if (!aim) {
+    $("aim-label").textContent = `${w.icon} ${w.name} : touche ou glisse sur la grille pour viser`;
+    $("aim-fire").disabled = true; return;
+  }
+  const done = cellMarks(shots.filter((s) => s.by === me.uid));
+  const cells = aimCells(armed, aim.x, aim.y);
+  for (const [a, b] of cells) el.querySelector(`.cell[data-x="${a}"][data-y="${b}"]`)?.classList.add("aim");
+  if (armed !== "line") el.querySelector(`.cell[data-x="${aim.x}"][data-y="${aim.y}"]`)?.classList.add("aim-center");
+  const where = armed === "line" ? (lineDir === "col" ? `colonne ${G.LETTERS[aim.x]}` : `ligne ${aim.y + 1}`) : G.label(aim.x, aim.y);
+  $("aim-label").textContent = `${w.icon} ${w.name} → ${where}`;
+  $("aim-fire").disabled = armed === "salvo" && cells.every(([a, b]) => done.has(G.key(a, b)));
+}
+function setAim(x, y) {
+  if (!armed || x == null) return;
+  if (aim?.x === x && aim?.y === y) return;
+  aim = { x, y }; renderAim();
+}
+// Glisser le doigt sur la grille déplace la visée sans faire défiler la page
+const cellAt = (e) => { const c = document.elementFromPoint(e.clientX, e.clientY)?.closest?.("#board-enemy .cell"); return c ? [+c.dataset.x, +c.dataset.y] : [null, null]; };
+let aiming = false;
+$("board-enemy").addEventListener("pointerdown", (e) => { if (!armed) return; aiming = true; e.preventDefault(); setAim(...cellAt(e)); });
+$("board-enemy").addEventListener("pointermove", (e) => { if (armed && aiming) { e.preventDefault(); setAim(...cellAt(e)); } });
+addEventListener("pointerup", () => { aiming = false; });
+addEventListener("pointercancel", () => { aiming = false; });
+$("aim-fire").onclick = () => { if (armed && aim) fire(aim.x, aim.y); };
+$("aim-cancel").onclick = () => setArmed(null);
+$("aim-dir").onclick = () => { lineDir = lineDir === "col" ? "row" : "col"; renderAim(); };
+
 function setArmed(wid) {
-  armed = wid;
+  armed = wid; aim = null; lineDir = "row";
+  renderAim();
   const fab = $("fab-weapons");
   fab.classList.toggle("armed", !!wid);
   fab.querySelector(".fab-ico").innerHTML = icon(wid || "zap");
   $("board-enemy").dataset.armed = wid || "";
-  if (wid) $("ticker").textContent = `${G.weapon(wid).icon} ${G.weapon(wid).name} armée : ${wid === "line" ? "touche une case de la ligne à balayer" : "touche la case visée"} (touche le bouton éclair pour annuler)`;
+  if (wid) $("ticker").textContent = "";
 }
 async function useInstant(wid) {
   const patch = useWeaponPatch(me.uid, wid);
@@ -811,6 +864,7 @@ function renderWeapons() {
   $("fab-weapons").hidden = !on;
   if (!on) { $("weapons-panel").hidden = true; return; }
   const myTurn = canFire();
+  const cd = armed ? 0 : cooldownOf(me.uid);
   let ready = 0;
   const list = $("weapons-list"); list.innerHTML = "";
   for (const w of G.WEAPONS) {
@@ -818,16 +872,17 @@ function renderWeapons() {
     const sunk = sunkOf(me.uid).has(w.slot);
     const ok = uses > 0 && !sunk;
     if (ok) ready++;
+    const cooling = ok && cd > 0;
     const b = document.createElement("button");
-    b.className = "weapon" + (ok ? "" : " off") + (armed === w.id ? " sel" : "");
-    const state = sunk ? "navire coulé" : uses <= 0 ? "épuisée" : `×${uses}`;
+    b.className = "weapon" + (ok && !cooling ? "" : " off") + (armed === w.id ? " sel" : "");
+    const state = sunk ? "navire coulé" : uses <= 0 ? "épuisée" : cooling ? `×${uses} · ⏳${cd}` : `×${uses}`;
     b.innerHTML = `<span class="w-ico"></span><span class="w-txt"><b></b><small></small><small class="w-ship"></small></span><span class="w-uses"></span>`;
     b.querySelector(".w-ico").innerHTML = icon(w.id);
     b.querySelector("b").textContent = w.name;
     b.querySelector("small").textContent = w.desc;
     b.querySelector(".w-ship").textContent = shipName(w.slot, me.uid);
     b.querySelector(".w-uses").textContent = state;
-    b.disabled = !ok || !myTurn || (usedSpecial && armed !== w.id);
+    b.disabled = !ok || cooling || !myTurn || (usedSpecial && armed !== w.id);
     b.onclick = () => {
       $("weapons-panel").hidden = true;
       if (armed === w.id) return setArmed(null);
@@ -835,9 +890,15 @@ function renderWeapons() {
     };
     list.append(b);
   }
-  $("weapons-hint").textContent = !myTurn ? "Attends ton tour pour utiliser une arme." : usedSpecial ? "Une seule arme spéciale par tour." : "Choisis une arme, puis touche la grille ennemie.";
-  $("weapons-badge").textContent = ready;
+  const tours = (n) => `${n} tour${n > 1 ? "s" : ""}`;
+  $("weapons-cd").hidden = !(cd > 0 && ready > 0);
+  $("weapons-cd").textContent = `⏳ Rechargement : ${usedSpecial && myTurn ? `armes bloquées pendant tes ${tours(cd)} suivants` : `encore ${tours(cd)} ${myTurn ? "(celui-ci compris)" : ""}`}`;
+  $("weapons-hint").textContent = !myTurn ? "Attends ton tour pour utiliser une arme." : cd > 0 && ready > 0 ? "Armes en rechargement : tire normalement." : usedSpecial ? "Une seule arme spéciale par tour." : "Choisis une arme, puis touche la grille ennemie.";
+  const cooling = cd > 0 && ready > 0;
+  $("weapons-badge").textContent = cooling ? `⏳${cd}` : ready;
   $("weapons-badge").classList.toggle("low", ready === 0);
+  $("weapons-badge").classList.toggle("cd", cooling);
+  $("fab-weapons").classList.toggle("cooling", cooling);
   if (armed && (!myTurn || !weaponReadyFor(me.uid, armed))) setArmed(null);
 }
 $("fab-weapons").onclick = (e) => {
@@ -856,7 +917,7 @@ function soloState() {
     v: 1, savedAt: Date.now(), uid: me.uid,
     level: solo.level, cpuNation: solo.cpuNation, myNation,
     game: { players: game.players, names: game.names, status: game.status, ready: game.ready, turn: game.turn, winner: game.winner,
-      special: !!game.special, weapons: game.weapons || {}, jam: game.jam || null, bonus: game.bonus || null },
+      special: !!game.special, weapons: game.weapons || {}, turns: game.turns || {}, jam: game.jam || null, bonus: game.bonus || null },
     shots: shots.filter((s) => s.result != null),
     myFleet: myFleet ? G.encodeFleet(myFleet) : null,
     oppFleet: G.encodeFleet(oppFleet),
@@ -917,7 +978,8 @@ function resumeSolo(st) {
   const names = {}; for (const [k, v] of Object.entries(g.names || {})) names[id(k)] = k === old ? me.displayName || "Toi" : v;
   shots.forEach(addLog);
   const weapons = {}; for (const [k, v] of Object.entries(g.weapons || {})) weapons[id(k)] = v;
-  soloUpdate({ ...g, players: g.players.map(id), names, ready, turn: id(g.turn), winner: id(g.winner), weapons, jam: id(g.jam) ?? null, bonus: id(g.bonus) ?? null });
+  const turns = {}; for (const [k, v] of Object.entries(g.turns || {})) turns[id(k)] = v;
+  soloUpdate({ ...g, players: g.players.map(id), names, ready, turn: id(g.turn), winner: id(g.winner), weapons, turns, jam: id(g.jam) ?? null, bonus: id(g.bonus) ?? null });
   toast("Partie reprise ⚓");
 }
 
@@ -998,14 +1060,14 @@ function soloAction(by, group) {
   setTimeout(() => {
     if (!solo) return;
     const r = G.resolveGroup(fleet, prior, pend);
-    const done = pend.map((p, i) => ({ ...p, x: r.results[i].x, result: r.results[i].result, count: r.results[i].count ?? null,
+    const done = pend.map((p, i) => ({ ...p, x: r.results[i].x, y: r.results[i].y, result: r.results[i].result, count: r.results[i].count ?? null,
       sunk: r.results[i].ship ? G.encodeFleet([r.results[i].ship])[0] : null }));
     const ids = new Set(pend.map((p) => p.id));
     shots = shots.filter((s) => !ids.has(s.id)).concat(done);
     done.forEach((d, i) => { seenResults.add(d.id); setTimeout(() => announce(d), i * 120); });
     const sonarOnly = pend.every((p) => p.kind === "sonar");
     soloUpdate(G.turnAfter(game, by, target, { ...r, sonarOnly }));
-  }, pend[0].kind === "line" ? 900 : 650);
+  }, pend[0].kind === "line" || pend[0].kind === "col" ? 900 : 650);
 }
 
 $("btn-solo").onclick = () => {
@@ -1205,13 +1267,13 @@ function renderEnemy() {
   el.classList.toggle("can-fire", canFire());
   grid(el, (c, x, y) => {
     const k = G.key(x, y), s = byCell.get(k);
-    if (!s) { c.classList.add("free"); if (reveal.has(k)) c.classList.add("reveal"); c.onclick = () => fire(x, y); return; }
+    if (!s) { c.classList.add("free"); if (reveal.has(k)) c.classList.add("reveal"); c.onclick = () => { if (!armed) fire(x, y); }; return; }
     if (s.result == null) c.classList.add("pending");
     else if (s.result === "miss") c.classList.add("miss");
     else c.classList.add(sunkCells.has(k) ? "sunk" : "hit", "hit");
     if (last === s) c.classList.add("last");
-    if (armed && game?.status === "playing") c.onclick = () => fire(x, y);
   });
+  renderAim();
   const opp = opponent();
   const sunkShips = mine.filter((s) => s.sunk).map((s) => G.decodeFleet([s.sunk])[0]);
   const sunkIds = new Set(sunkShips.map((s) => s.id));

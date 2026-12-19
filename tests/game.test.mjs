@@ -73,10 +73,23 @@ console.log("OK IA");
   assert.ok(salvo.anyHit && salvo.results.some((r) => r.result === "sunk"));
   const sonar = G.resolveGroup(fleet, new Set(), [{ kind: "sonar", x: 8, y: 8 }]);
   assert.equal(sonar.results[0].count, 0); assert.ok(!sonar.anyHit);
-  assert.deepEqual(G.turnAfter({}, "a", "b", { anyHit: false }), { turn: "b" });
+  assert.deepEqual(G.turnAfter({}, "a", "b", { anyHit: false }), { turn: "b", turns: { b: 1 } });
   assert.deepEqual(G.turnAfter({ bonus: "a" }, "a", "b", { anyHit: false }), { turn: "a", bonus: null });
-  assert.deepEqual(G.turnAfter({ jam: "b" }, "a", "b", { anyHit: false }), { turn: "a", jam: null });
+  assert.deepEqual(G.turnAfter({ jam: "b" }, "a", "b", { anyHit: false }), { turn: "a", jam: null, turns: { a: 1 } });
   assert.deepEqual(G.turnAfter({ jam: "b" }, "a", "b", { anyHit: true }), { turn: "a" });
   assert.ok(G.weaponReady("sonar", { sonar: 2 }, new Set()) && !G.weaponReady("sonar", { sonar: 2 }, new Set(["sous-marin"])));
   console.log("OK mode spécial");
+}
+
+// Rechargement de 3 tours
+{
+  const w = { ...G.initialWeapons(), cd: 2 };
+  const none = new Set();
+  assert.ok(G.cooldownLeft(w, 2) === 3 && !G.weaponReady("sonar", w, none, 2), "même tour bloqué");
+  assert.ok(G.cooldownLeft(w, 3) === 3 && G.cooldownLeft(w, 5) === 1 && !G.weaponReady("sonar", w, none, 5), "tours suivants bloqués");
+  assert.ok(G.cooldownLeft(w, 6) === 0 && G.weaponReady("sonar", w, none, 6), "prêt au 4e tour");
+  const t = G.turnAfter({ turns: { a: 4 } }, "a", "b", { anyHit: false });
+  assert.ok(t.turn === "b" && t.turns.b === 1 && t.turns.a === 4, "compteur de tours");
+  assert.ok(!G.turnAfter({ turns: { a: 4 } }, "a", "b", { anyHit: true }).turns, "touché : même tour");
+  console.log("OK rechargement");
 }

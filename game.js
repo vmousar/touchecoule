@@ -236,17 +236,27 @@ export const WEAPONS = [
   { id: "jam", slot: "porte-avions", icon: "📡", name: "Brouillage", uses: 1, target: false, desc: "L'adversaire passe son prochain tour" },
   { id: "salvo", slot: "croiseur", icon: "✳️", name: "Salve en croix", uses: 1, target: true, desc: "Frappe la case visée et ses 4 voisines" },
   { id: "line", slot: "contre-torpilleur", icon: "➡️", name: "Torpille ligne", uses: 1, target: true, desc: "File le long de la ligne choisie et frappe le premier navire" },
-  { id: "sonar", slot: "sous-marin", icon: "🔍", name: "Sonar", uses: 2, target: true, desc: "Compte les cases de navire dans une zone 3×3, sans tirer" },
+  { id: "sonar", slot: "sous-marin", icon: "🔍", name: "Sonar", uses: 2, target: true, desc: "Compte les cases de navire dans une zone 3×3, sans tirer (le sous-marin y échappe)" },
   { id: "precision", slot: "torpilleur", icon: "🎯", name: "Tir bonus", uses: 1, target: false, desc: "Ton prochain tir raté ne te fait pas perdre la main" },
 ];
 export const weapon = (id) => WEAPONS.find((w) => w.id === id);
 export const initialWeapons = () => Object.fromEntries(WEAPONS.map((w) => [w.id, w.uses]));
-/** Arme utilisable : il reste des usages et son navire n'est pas coulé. */
-export const weaponReady = (id, uses, sunkIds) => (uses?.[id] ?? 0) > 0 && !sunkIds.has(weapon(id).slot);
+/** Rechargement : après une arme spéciale, plus aucune pendant 3 tours du joueur. */
+export const COOLDOWN = 3;
+/** Tours de rechargement restants (0 = prêt). uses.cd = n° du tour où la dernière arme a servi. */
+export function cooldownLeft(uses, turnNo) {
+  if (uses?.cd == null) return 0;
+  const d = (turnNo ?? 0) - uses.cd;
+  if (d <= 0) return COOLDOWN;
+  return Math.max(0, COOLDOWN + 1 - d);
+}
+/** Arme utilisable : il reste des usages, son navire n'est pas coulé et le rechargement est fini. */
+export const weaponReady = (id, uses, sunkIds, turnNo) => (uses?.[id] ?? 0) > 0 && !sunkIds.has(weapon(id).slot) && cooldownLeft(uses, turnNo) === 0;
 
 export const salvoCells = (x, y) => [[x, y], [x - 1, y], [x + 1, y], [x, y - 1], [x, y + 1]].filter(([a, b]) => a >= 0 && b >= 0 && a < SIZE && b < SIZE);
 export const zone3 = (x, y) => { const r = []; for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) { const a = x + dx, b = y + dy; if (a >= 0 && b >= 0 && a < SIZE && b < SIZE) r.push([a, b]); } return r; };
-export const sonarCount = (ships, x, y) => { const z = new Set(zone3(x, y).map(([a, b]) => key(a, b))); return ships.reduce((n, s) => n + s.cells.filter(([a, b]) => z.has(key(a, b))).length, 0); };
+/** Le sous-marin est indétectable au sonar. */
+export const sonarCount = (ships, x, y) => { const z = new Set(zone3(x, y).map(([a, b]) => key(a, b))); return ships.filter((s) => s.id !== "sous-marin").reduce((n, s) => n + s.cells.filter(([a, b]) => z.has(key(a, b))).length, 0); };
 
 /**
  * Résout un groupe de tirs (un tir simple, une salve, une torpille ligne ou un sonar) sur une flotte.
@@ -265,6 +275,10 @@ export function resolveGroup(ships, prior, group) {
       // la torpille part de la colonne A et frappe le premier morceau de navire intact
       x = SIZE - 1;
       for (let i = 0; i < SIZE; i++) if (ships.some((sh) => sh.cells.some(([a, b]) => a === i && b === y)) && !hits.has(key(i, y))) { x = i; break; }
+    } else if (s.kind === "col") {
+      // variante verticale : part de la ligne 1 et descend la colonne
+      y = SIZE - 1;
+      for (let i = 0; i < SIZE; i++) if (ships.some((sh) => sh.cells.some(([a, b]) => a === x && b === i)) && !hits.has(key(x, i))) { y = i; break; }
     }
     const r = resolveShot(ships, hits, x, y);
     hits.add(key(x, y));
@@ -280,6 +294,8 @@ export function turnAfter(game, attacker, defender, { anyHit, allSunk, sonarOnly
   if (allSunk) return { status: "finished", winner: attacker, turn: null };
   if (sonarOnly || anyHit) return { turn: attacker };
   if (game.bonus === attacker) return { turn: attacker, bonus: null };
-  if (game.jam === defender) return { turn: attacker, jam: null };
-  return { turn: defender };
+  // Nouveau tour : on compte les tours de chaque joueur (pour le rechargement des armes)
+  const next = (uid) => ({ ...(game.turns || {}), [uid]: (game.turns?.[uid] ?? 0) + 1 });
+  if (game.jam === defender) return { turn: attacker, jam: null, turns: next(attacker) };
+  return { turn: defender, turns: next(defender) };
 }

@@ -459,3 +459,21 @@ input, .select { background: #fff; color: var(--text); border-color: #b8c6d4; }
 .lose .end-emoji .ic { color: #8fd3ff; }
 .end-actions .btn:not(.primary) { background: #ffffff22; color: #fff; border-color: #ffffff55; }
 .toast { color: #fff; }
+
+/* Rechargement des armes spéciales */
+.w-cd { margin: 0 0 6px; padding: 6px 10px; border-radius: 10px; background: #fff4d6; color: #7a5200; font-weight: 600; font-size: .85rem; }
+#fab-weapons.cooling { filter: saturate(.25); opacity: .85; }
+#weapons-badge.cd { background: #f2b33d; color: #3b2a00; min-width: 2.2em; }
+
+/* Visée des armes spéciales : zone en aperçu + barre Tirer / Annuler */
+.board[data-armed]:not([data-armed=""]) { touch-action: none; -webkit-user-select: none; user-select: none; }
+.board .cell.aim { box-shadow: inset 0 0 0 2px #ffb300; background-color: #ffe08a !important; }
+.board .cell.aim.miss, .board .cell.aim.hit { background-color: inherit !important; }
+.board .cell.aim-center { box-shadow: inset 0 0 0 3px #e65100; background-color: #ffc94d !important; }
+.board .cell.aim-center::before { content: ""; position: absolute; inset: 22%; border: 2px solid #e65100; border-radius: 50%; }
+.board .cell { position: relative; }
+.aim-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; margin-top: 8px; padding: 8px 10px; border-radius: 14px; background: #fff8e6; border: 1px solid #f2c96b; box-shadow: 0 4px 14px #7a520022; }
+.aim-label { font-weight: 700; font-size: .92rem; color: #5a3d00; }
+.aim-actions { display: flex; gap: 6px; margin-left: auto; }
+.aim-actions .btn.small { margin-top: 0; }
+#aim-fire { min-width: 84px; }
