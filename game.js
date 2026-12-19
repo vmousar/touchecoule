@@ -139,10 +139,10 @@ export function parseCoordinate(text) {
   return null;
 }
 
-// ---------- IA de l'ordinateur ----------
+// ---------- IA de l'IAnateur ----------
 /**
  * Choisit la prochaine case à viser.
- * @param shots   tirs déjà faits par l'ordi : [{ x, y, result: "miss"|"hit"|"sunk", sunkCells?: [[x,y],...] }]
+ * @param shots   tirs déjà faits par l'IA : [{ x, y, result: "miss"|"hit"|"sunk", sunkCells?: [[x,y],...] }]
  * @param level   "facile" | "normal" | "difficile"
  * @param remaining tailles des navires adverses encore à flot (pour "difficile")
  */

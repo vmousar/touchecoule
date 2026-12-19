@@ -6,12 +6,12 @@ import {
   getFirestore, doc, collection, addDoc, setDoc, getDoc, getDocs, onSnapshot, query, where, orderBy,
   runTransaction, serverTimestamp, deleteDoc, updateDoc, writeBatch,
 } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
-import { firebaseConfig } from "./firebase-config.js?v=28";
-import * as G from "./game.js?v=28";
-import { sounds, isMuted, setMuted, getVolume, setVolume, unlock } from "./sounds.js?v=28";
-import { NATIONS, nation, shipInfo } from "./nations.js?v=28";
-import { shipSVG } from "./ships.js?v=28";
-import { icon, hydrateIcons } from "./icons.js?v=28";
+import { firebaseConfig } from "./firebase-config.js?v=29";
+import * as G from "./game.js?v=29";
+import { sounds, isMuted, setMuted, getVolume, setVolume, unlock } from "./sounds.js?v=29";
+import { NATIONS, nation, shipInfo } from "./nations.js?v=29";
+import { shipSVG } from "./ships.js?v=29";
+import { icon, hydrateIcons } from "./icons.js?v=29";
 hydrateIcons();
 
 const $ = (id) => document.getElementById(id);
@@ -222,14 +222,14 @@ async function onlineShots(g) {
   return list;
 }
 
-// Gros boutons « Reprendre » : ma partie contre l'ordi et mes parties à deux non terminées (celles où c'est à moi d'abord)
+// Gros boutons « Reprendre » : ma partie contre l'IA et mes parties à deux non terminées (celles où c'est à moi d'abord)
 function renderResume(saved) {
   const list = $("resume-list"); list.innerHTML = "";
   const items = [];
   if (saved) {
     const n = saved.shots.filter((s) => s.by !== "cpu").length;
     const flag = nation(saved.cpuNation).flag;
-    items.push({ mini: miniGrid(saved.shots.filter((s) => s.by === saved.uid)), ico: icon("bot") + " " + flag, title: `Contre ${(saved.game.names?.cpu || "L'ordi").replace(/^L'/, "l'")}`, sub: saved.game.status === "placing" ? "placement de la flotte" : `${n} tirs · ${saved.game.turn === saved.uid ? "à toi de tirer" : "l'ordi vise"}`, hot: saved.game.turn === saved.uid, go: () => resumeSolo(loadSolo()) });
+    items.push({ mini: miniGrid(saved.shots.filter((s) => s.by === saved.uid)), ico: icon("bot") + " " + flag, title: `Contre ${(saved.game.names?.cpu || "L'IA").replace(/^L'/, "l'")}`, sub: saved.game.status === "placing" ? "placement de la flotte" : `${n} tirs · ${saved.game.turn === saved.uid ? "à toi de tirer" : "l'IA vise"}`, hot: saved.game.turn === saved.uid, go: () => resumeSolo(loadSolo()) });
   }
   if (!me?.guest) for (const g of onlineGames.filter((g) => g.status !== "finished")) {
     const opp = g.players.find((p) => p !== me.uid);
@@ -260,7 +260,7 @@ function renderGameList() {
     const li = document.createElement("li");
     const info = document.createElement("span");
     const n = saved.shots.filter((s) => s.by !== "cpu").length;
-    info.textContent = `vs ${saved.game.names?.cpu || "L'ordi"} — ${saved.game.status === "placing" ? "placement" : `en cours (${n} tirs)`}`;
+    info.textContent = `vs ${saved.game.names?.cpu || "L'IA"} — ${saved.game.status === "placing" ? "placement" : `en cours (${n} tirs)`}`;
     const open = document.createElement("button");
     open.className = "btn"; open.textContent = gameId === "solo" ? "En cours" : "Reprendre";
     open.disabled = gameId === "solo";
@@ -444,7 +444,7 @@ function onGame(g) {
   else if (g.status === "placing") st.textContent = needPlace ? "Place tes navires !" : "Prêt ! L'adversaire place ses navires…";
   else if (g.status === "playing") {
     if (g.turn === me.uid) { st.textContent = "🎯 À toi de tirer !"; st.classList.add("myturn"); }
-    else st.textContent = solo ? "L'ordi vise…" : "L'adversaire vise…";
+    else st.textContent = solo ? "L'IA vise…" : "L'adversaire vise…";
   } else if (g.status === "finished") {
     st.textContent = g.winner === me.uid ? "Victoire ! Tu as coulé toute sa flotte." : "Défaite… ta flotte est au fond de l'eau.";
     if (prevStatus && prevStatus !== "finished") {
@@ -1009,7 +1009,7 @@ $("fab-weapons").onclick = (e) => {
 };
 document.addEventListener("click", (e) => { if (!$("weapons-panel").contains(e.target) && !$("fab-weapons").contains(e.target)) $("weapons-panel").hidden = true; });
 
-// ---------- Sauvegarde de la partie contre l'ordi ----------
+// ---------- Sauvegarde de la partie contre l'IA ----------
 // Sur l'appareil (localStorage) et, si je suis connecté, dans mon compte (Firestore) pour la reprendre ailleurs.
 const SOLO_KEY = "tc-solo";
 function soloState() {
@@ -1043,6 +1043,7 @@ function clearSolo() {
 function loadSolo() {
   try {
     const st = JSON.parse(localStorage.getItem(SOLO_KEY) || "null");
+    if (st?.game?.names?.cpu) st.game.names.cpu = st.game.names.cpu.replace("L'ordi", "L'IA"); // anciennes sauvegardes
     return st && st.v === 1 && st.game.status !== "finished" ? st : null;
   } catch { return null; }
 }
@@ -1083,9 +1084,9 @@ function resumeSolo(st) {
   toast("Partie reprise ⚓");
 }
 
-// ---------- Mode solo contre l'ordi (tout se passe sur l'appareil, sans réseau) ----------
+// ---------- Mode solo contre l'IA (tout se passe sur l'appareil, sans réseau) ----------
 let solo = null, cpuTimer = null;
-const CPU_NAMES = { facile: "L'ordi (facile)", normal: "L'ordi", difficile: "L'ordi (difficile)" };
+const CPU_NAMES = { facile: "L'IA (facile)", normal: "L'IA", difficile: "L'IA (difficile)" };
 
 function startSolo(level, special = specialOn()) {
   unlock();
@@ -1127,7 +1128,7 @@ function cpuPlay() {
   const remaining = myFleet.filter((f) => !f.cells.every(([x, y]) => hitKeys.has(G.key(x, y)))).map((f) => f.cells.length);
   const { x, y } = G.cpuPickShot(known, solo.level, remaining);
   let group = [{ kind: "shot", x, y }];
-  // L'ordi se sert aussi de ses armes (une par tour)
+  // L'IA se sert aussi de ses armes (une par tour)
   if (game.special && !solo.cpuUsed) {
     const ready = (w) => weaponReadyFor("cpu", w);
     const hunting = known.some((k) => k.result === "hit" && !k.sunkCells);
@@ -1141,7 +1142,7 @@ function cpuPlay() {
       solo.cpuUsed = true;
       game = { ...game, ...useWeaponPatch("cpu", wid) };
       const w = G.weapon(wid);
-      toast(`🤖 L'ordi utilise ${w.icon} ${w.name}${wid === "jam" ? " : tu passeras ton prochain tour" : ""}`, 3000);
+      toast(`🤖 L'IA utilise ${w.icon} ${w.name}${wid === "jam" ? " : tu passeras ton prochain tour" : ""}`, 3000);
     }
   }
   launchFx("me", group);
@@ -1175,7 +1176,7 @@ $("btn-solo").onclick = () => {
   localStorage.setItem("tc-level", $("cpu-level").value);
   startSolo($("cpu-level").value);
 };
-// Une seule partie contre l'ordi à la fois : on prévient avant d'écraser celle en cours
+// Une seule partie contre l'IA à la fois : on prévient avant d'écraser celle en cours
 function confirmReplace() {
   const b = $("btn-solo"), small = b.querySelector("small");
   if (b.dataset.confirm) { delete b.dataset.confirm; small.textContent = "avec ou sans compte"; b.classList.remove("warn"); return true; }
@@ -1185,7 +1186,7 @@ function confirmReplace() {
 $("cpu-level").value = localStorage.getItem("tc-level") || "normal";
 $("cpu-level").onchange = (e) => localStorage.setItem("tc-level", e.target.value);
 
-/** Partie rapide contre l'ordi : flotte placée au hasard, il suffit de valider. */
+/** Partie rapide contre l'IA : flotte placée au hasard, il suffit de valider. */
 function quickSolo() {
   startSolo(localStorage.getItem("tc-level") || "normal");
 }

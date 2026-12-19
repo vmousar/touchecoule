@@ -4,7 +4,7 @@ Bataille navale **à deux joueurs en ligne**, chacun avec **son propre compte Gm
 
 ## Comment on joue
 
-À l'ouverture, une partie rapide **contre l'ordi** démarre : ta flotte est placée au hasard (🎲 pour relancer, ou déplace tes navires à la main), tu valides et tu arrives sur la grille ennemie. Le bouton flottant ⚓ affiche ta flotte en calque, et le menu ☰ contient tes parties, le lien d'invitation et la connexion Google. Le niveau de l'ordi (facile, normal, difficile) se choisit dans 🏠 Accueil. Ça marche sans compte et hors ligne. La partie contre l'ordi est sauvegardée sur l'appareil (et dans ton compte si tu es connecté) : tu la reprends depuis ☰ → Mes parties.
+À l'ouverture, une partie rapide **contre l'IA** démarre : ta flotte est placée au hasard (🎲 pour relancer, ou déplace tes navires à la main), tu valides et tu arrives sur la grille ennemie. Le bouton flottant ⚓ affiche ta flotte en calque, et le menu ☰ contient tes parties, le lien d'invitation et la connexion Google. Le niveau de l'IA (facile, normal, difficile) se choisit dans 🏠 Accueil. Ça marche sans compte et hors ligne. La partie contre l'IA est sauvegardée sur l'appareil (et dans ton compte si tu es connecté) : tu la reprends depuis ☰ → Mes parties.
 
 **À deux :**
 
@@ -44,7 +44,7 @@ C'est fini : ouvre l'adresse sur ton téléphone, puis **Ajouter à l'écran d'a
 |---|---|
 | `index.html`, `styles.css` | Interface |
 | `app.js` | Connexion Google, parties en temps réel (Firestore), placement, tirs, animations |
-| `game.js` | Règles du jeu et IA de l'ordi (sans dépendance, testé) |
+| `game.js` | Règles du jeu et IA de l'IA (sans dépendance, testé) |
 | `sounds.js` | Bruitages générés avec Web Audio (tir, plouf, explosion, coulé, victoire…) |
 | `manifest.webmanifest`, `sw.js`, `icons/` | Ce qui rend l'app installable et utilisable hors ligne |
 | `firestore.rules` | Sécurité : chaque flotte n'est lisible que par son propriétaire |

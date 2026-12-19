@@ -12,8 +12,8 @@
   <link rel="apple-touch-icon" href="icons/icon-192.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <link rel="stylesheet" href="styles.css?v=28">
-  <script type="module" src="app.js?v=28"></script>
+  <link rel="stylesheet" href="styles.css?v=29">
+  <script type="module" src="app.js?v=29"></script>
 </head>
 <body>
   <header class="topbar">
@@ -47,7 +47,7 @@
       <div id="account-guest" class="card account" hidden>
         <div class="account-text">
           <h3><i data-i="lock"></i> Connexion</h3>
-          <p>Connecte-toi pour <b>jouer à deux</b> et <b>sauvegarder tes parties</b>. Pas besoin de compte pour jouer contre l'ordi.</p>
+          <p>Connecte-toi pour <b>jouer à deux</b> et <b>sauvegarder tes parties</b>. Pas besoin de compte pour jouer contre l'IA.</p>
         </div>
         <div class="login-choices">
           <button id="btn-login" class="btn primary"><span class="g">G</span> Avec Google</button>
@@ -72,13 +72,13 @@
       <div class="card hero">
         <h2><i data-i="plus"></i> Nouvelle partie</h2>
         <div class="big-choices">
-          <button id="btn-solo" class="big-btn"><span class="ico"><i data-i="bot"></i></span><b>Contre l'ordi</b><small>avec ou sans compte</small></button>
+          <button id="btn-solo" class="big-btn"><span class="ico"><i data-i="bot"></i></span><b>Contre l'IA</b><small>avec ou sans compte</small></button>
           <button id="btn-new" class="big-btn"><span class="ico"><i data-i="users"></i></span><b>À deux</b><small>j'invite un ami</small></button>
         </div>
         <label class="special-toggle"><input type="checkbox" id="chk-special"> <span><i data-i="zap"></i> <b>Mode spécial</b> : chaque navire a une arme (brouillage, salve, torpille, sonar, tir bonus), perdue s'il coule</span></label>
         <p id="duo-locked" class="locked" hidden><i data-i="lock"></i> Pour jouer à deux, connecte-toi avec Google ou un pseudo (en haut).</p>
         <details class="more">
-          <summary><i data-i="settings"></i> Réglages contre l'ordi</summary>
+          <summary><i data-i="settings"></i> Réglages contre l'IA</summary>
           <div class="row">
             <label class="nation-pick">Niveau :
               <select id="cpu-level" class="select">
@@ -87,7 +87,7 @@
                 <option value="difficile">Difficile</option>
               </select>
             </label>
-            <label class="nation-pick">Nation de l'ordi : <select id="cpu-nation" class="select"></select></label>
+            <label class="nation-pick">Nation de l'IA : <select id="cpu-nation" class="select"></select></label>
           </div>
         </details>
         <form id="form-join" class="join">
@@ -232,7 +232,7 @@
 
     <section class="drawer-sec drawer-actions">
       <button id="menu-home" class="btn"><i data-i="home"></i> Accueil</button>
-      <button id="menu-quick" class="btn"><i data-i="bot"></i> Partie rapide contre l'ordi</button>
+      <button id="menu-quick" class="btn"><i data-i="bot"></i> Partie rapide contre l'IA</button>
       <button id="menu-new" class="btn"><i data-i="users"></i> Nouvelle partie à deux</button>
       <button id="menu-login" class="btn primary"><span class="g">G</span> Se connecter pour jouer à deux</button>
       <button id="btn-logout" class="btn"><i data-i="logout"></i> Déconnexion</button>
