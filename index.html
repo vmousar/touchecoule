@@ -11,8 +11,8 @@
   <link rel="apple-touch-icon" href="icons/icon-192.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <link rel="stylesheet" href="styles.css?v=22">
-  <script type="module" src="app.js?v=22"></script>
+  <link rel="stylesheet" href="styles.css?v=23">
+  <script type="module" src="app.js?v=23"></script>
 </head>
 <body>
   <header class="topbar">
@@ -169,6 +169,13 @@
         <div id="weapons-list" class="weapons-list"></div>
         <p id="weapons-cd" class="w-cd" hidden></p>
         <p id="weapons-hint" class="muted"></p>
+      </div>
+      <button id="fab-enemy" class="fab fab-enemy" hidden aria-label="Armes de l'ennemi"><i data-i="target"></i><span id="enemy-badge" class="badge"></span></button>
+      <div id="enemy-panel" class="weapons-panel enemy-panel" hidden>
+        <h3><i data-i="target"></i> Armes de l'ennemi</h3>
+        <p id="enemy-summary" class="e-sum"></p>
+        <div id="enemy-list" class="weapons-list"></div>
+        <p class="muted">Touche un navire ennemi au-dessus de la grille pour voir son arme.</p>
       </div>
       <button id="fab-fleet" class="fab fab-fleet" hidden aria-label="Ma flotte"><i data-i="anchor"></i><span id="fab-badge" class="badge"></span></button>
     </section>

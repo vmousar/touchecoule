@@ -6,12 +6,12 @@ import {
   getFirestore, doc, collection, addDoc, setDoc, getDoc, getDocs, onSnapshot, query, where, orderBy,
   runTransaction, serverTimestamp, deleteDoc, updateDoc, writeBatch,
 } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
-import { firebaseConfig } from "./firebase-config.js?v=22";
-import * as G from "./game.js?v=22";
-import { sounds, isMuted, setMuted, getVolume, setVolume, unlock } from "./sounds.js?v=22";
-import { NATIONS, nation, shipInfo } from "./nations.js?v=22";
-import { shipSVG } from "./ships.js?v=22";
-import { icon, hydrateIcons } from "./icons.js?v=22";
+import { firebaseConfig } from "./firebase-config.js?v=23";
+import * as G from "./game.js?v=23";
+import { sounds, isMuted, setMuted, getVolume, setVolume, unlock } from "./sounds.js?v=23";
+import { NATIONS, nation, shipInfo } from "./nations.js?v=23";
+import { shipSVG } from "./ships.js?v=23";
+import { icon, hydrateIcons } from "./icons.js?v=23";
 hydrateIcons();
 
 const $ = (id) => document.getElementById(id);
@@ -688,8 +688,11 @@ document.addEventListener("click", (e) => { if (!$("settings").contains(e.target
 
 function fleetStatus(el, sunkIds, owner) {
   el.innerHTML = "";
+  const enemy = owner && owner !== me.uid && game?.special;
+  el.classList.toggle("tappable", !!enemy);
   for (const f of G.FLEET) {
     const d = document.createElement("span");
+    if (enemy) d.onclick = (e) => { e.stopPropagation(); openEnemyPanel(f.id); };
     d.className = "ship-ico" + (sunkIds.has(f.id) ? " sunk" : "");
     d.title = (owner ? shipName(f.id, owner) : f.name) + (sunkIds.has(f.id) ? " (coulé)" : "");
     d.innerHTML = "<i></i>".repeat(f.size);
@@ -901,10 +904,51 @@ function renderWeapons() {
   $("fab-weapons").classList.toggle("cooling", cooling);
   if (armed && (!myTurn || !weaponReadyFor(me.uid, armed))) setArmed(null);
 }
+// ---------- Armes de l'ennemi (infos publiques : usages, navire coulé, rechargement) ----------
+function enemyWeapons() {
+  const opp = opponent(), sunk = sunkOf(opp), cd = cooldownOf(opp);
+  return G.WEAPONS.map((w) => {
+    const uses = game?.weapons?.[opp]?.[w.id] ?? 0;
+    const state = sunk.has(w.slot) ? "off" : uses <= 0 ? "used" : cd > 0 ? "cd" : "ok";
+    const text = { off: "hors service (navire coulé)", used: "épuisée", cd: `en rechargement (${cd} tour${cd > 1 ? "s" : ""})`, ok: `disponible ×${uses}` }[state];
+    return { w, uses, state, text };
+  });
+}
+let enemyFocus = null;
+function renderEnemyWeapons() {
+  const on = game?.special && game.status === "playing" && !!opponent();
+  $("fab-enemy").hidden = !on;
+  if (!on) { $("enemy-panel").hidden = true; return; }
+  const list = enemyWeapons();
+  const alive = list.filter((i) => i.state === "ok" || i.state === "cd").length;
+  $("enemy-badge").textContent = alive;
+  $("enemy-badge").classList.toggle("low", alive === 0);
+  $("enemy-summary").textContent = alive ? `Il lui reste ${alive} arme${alive > 1 ? "s" : ""} sur ${list.length}` + (list.some((i) => i.state === "cd") ? ", en rechargement pour l'instant." : ".") : "Il n'a plus aucune arme spéciale.";
+  const el = $("enemy-list"); el.innerHTML = "";
+  for (const { w, state, text } of list) {
+    const d = document.createElement("div");
+    d.className = "weapon e-" + state + (state === "ok" ? "" : " off") + (enemyFocus === w.slot ? " sel" : "");
+    d.innerHTML = `<span class="w-ico"></span><span class="w-txt"><b></b><small></small><small class="w-ship"></small></span><span class="w-uses"></span>`;
+    d.querySelector(".w-ico").innerHTML = icon(w.id);
+    d.querySelector("b").textContent = w.name;
+    d.querySelector("small").textContent = w.desc;
+    d.querySelector(".w-ship").textContent = shipName(w.slot, opponent());
+    d.querySelector(".w-uses").textContent = text;
+    el.append(d);
+  }
+}
+function openEnemyPanel(slot = null) {
+  enemyFocus = slot; renderEnemyWeapons();
+  $("weapons-panel").hidden = true; $("enemy-panel").hidden = false;
+  if (slot) $("enemy-list").querySelector(".sel")?.scrollIntoView({ block: "nearest" });
+}
+$("fab-enemy").onclick = (e) => { e.stopPropagation(); if ($("enemy-panel").hidden) openEnemyPanel(); else $("enemy-panel").hidden = true; };
+document.addEventListener("click", (e) => { if (!$("enemy-panel").contains(e.target) && !$("fab-enemy").contains(e.target)) $("enemy-panel").hidden = true; });
+
 $("fab-weapons").onclick = (e) => {
   e.stopPropagation(); unlock();
   if (armed) { setArmed(null); return; }
-  renderWeapons();
+  renderWeapons(); $("enemy-panel").hidden = true;
   $("weapons-panel").hidden = !$("weapons-panel").hidden;
 };
 document.addEventListener("click", (e) => { if (!$("weapons-panel").contains(e.target) && !$("fab-weapons").contains(e.target)) $("weapons-panel").hidden = true; });
@@ -1285,6 +1329,7 @@ function renderEnemy() {
   fleetStatus($("enemy-fleet"), sunkIds, opp);
   drawSonar("ships-enemy", mine);
   renderWeapons();
+  renderEnemyWeapons();
 }
 
 /** Zones scannées au sonar : cadre 3×3 avec le nombre de cases de navire trouvées. */
