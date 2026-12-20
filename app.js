@@ -6,12 +6,12 @@ import {
   getFirestore, doc, collection, addDoc, setDoc, getDoc, getDocs, onSnapshot, query, where, orderBy,
   runTransaction, serverTimestamp, deleteDoc, updateDoc, writeBatch,
 } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
-import { firebaseConfig } from "./firebase-config.js?v=37";
-import * as G from "./game.js?v=37";
-import { sounds, isMuted, setMuted, getVolume, setVolume, unlock } from "./sounds.js?v=37";
-import { NATIONS, nation, shipInfo } from "./nations.js?v=37";
-import { shipSVG } from "./ships.js?v=37";
-import { icon, hydrateIcons } from "./icons.js?v=37";
+import { firebaseConfig } from "./firebase-config.js?v=38";
+import * as G from "./game.js?v=38";
+import { sounds, isMuted, setMuted, getVolume, setVolume, unlock } from "./sounds.js?v=38";
+import { NATIONS, nation, shipInfo } from "./nations.js?v=38";
+import { shipSVG } from "./ships.js?v=38";
+import { icon, hydrateIcons } from "./icons.js?v=38";
 hydrateIcons();
 // Bannière d'accueil : deux navires qui traversent la mer
 document.querySelectorAll(".hero-ship").forEach((el, i) => { el.innerHTML = shipSVG(i ? "frigate" : "carrier", i ? 3 : 5, false, i ? "#8a97a6" : "#6f7f90"); });
@@ -690,11 +690,19 @@ function torpedo(which, x, y) {
   const fromBottom = which === "enemy";
   const sx = t.w / 2, sy = fromBottom ? t.h + 30 : -30;
   const angle = Math.atan2(t.y - sy, t.x - sx) * 180 / Math.PI + 90;
-  const el = spawn(which, "torpedo", 0, 0);
-  el.animate([
+  const el = spawn(which, "torpedo missile", 0, 0, '<i class="flame"></i>');
+  const anim = el.animate([
     { transform: `translate(${sx}px, ${sy}px) rotate(${angle}deg) scale(.7)`, opacity: .4 },
     { transform: `translate(${t.x}px, ${t.y}px) rotate(${angle}deg) scale(1)`, opacity: 1 },
-  ], { duration: 600, easing: "cubic-bezier(.5,0,.9,.6)" }).onfinish = () => el.remove();
+  ], { duration: 600, easing: "cubic-bezier(.5,0,.9,.6)" });
+  // traînée de fumée : une bouffée toutes les ~30 ms là où se trouve le missile
+  const trail = setInterval(() => {
+    const m = new DOMMatrix(getComputedStyle(el).transform);
+    const puff = spawn(which, "puff", m.e, m.f);
+    puff.style.setProperty("--r", `${Math.random() * 360}deg`);
+    setTimeout(() => puff.remove(), 900);
+  }, 30);
+  anim.onfinish = () => { clearInterval(trail); el.remove(); };
 }
 function chunks(n, dist) {
   let h = "";
@@ -724,6 +732,12 @@ function impact(which, x, y, result) {
     setTimeout(() => el.remove(), 2600);
     // Secousse sur la grille et les navires seulement : le calque et la bulle restent immobiles
     for (const el of [$("board-" + which), $("ships-" + which)]) { el.classList.remove("shake"); void el.offsetWidth; el.classList.add("shake"); }
+    // léger zoom vers l'explosion
+    for (const el of [$("board-" + which), $("ships-" + which), $("fx-" + which)]) {
+      el.animate([{ transform: "scale(1)" }, { transform: `scale(${big ? 1.07 : 1.035})`, offset: .25 }, { transform: "scale(1)" }],
+        { duration: big ? 900 : 550, easing: "ease-out", composite: "add" }).ready.catch(() => {});
+      el.style.transformOrigin = `${t.x}px ${t.y}px`;
+    }
     if (big && navigator.vibrate) navigator.vibrate([60, 40, 120]);
     else if (navigator.vibrate) navigator.vibrate(40);
   }
@@ -751,11 +765,21 @@ function sonarPing(which, x, y) {
 
 // ---------- Écran de fin ----------
 let endTimer = null;
+// Médaille de victoire (SVG)
+const MEDAL = `<svg class="medal" viewBox="0 0 120 150" aria-hidden="true">
+  <path d="M38 0h18l14 52H52z" fill="#1f6fd1"/><path d="M64 0h18L68 52H50z" fill="#e0322f"/>
+  <path d="M47 0h9l14 52h-9z" fill="#fff" opacity=".9"/>
+  <circle cx="60" cy="96" r="44" fill="url(#mg)" stroke="#b07a10" stroke-width="4"/>
+  <circle cx="60" cy="96" r="33" fill="none" stroke="#fff3c4" stroke-width="2" stroke-dasharray="4 5" opacity=".8"/>
+  <path d="M60 72l7.6 15.4 17 2.5-12.3 12 2.9 16.9L60 110.8l-15.2 8 2.9-16.9-12.3-12 17-2.5z" fill="#fff8dc" stroke="#b07a10" stroke-width="2"/>
+  <ellipse cx="44" cy="74" rx="14" ry="6" fill="#fff" opacity=".35" transform="rotate(-30 44 74)"/>
+  <defs><radialGradient id="mg" cx=".4" cy=".35"><stop offset="0" stop-color="#fff2a8"/><stop offset=".55" stop-color="#f5c13a"/><stop offset="1" stop-color="#c98a12"/></radialGradient></defs>
+</svg>`;
 function showEnd(g) {
   if (!game || game.status !== "finished") return;
   const win = g.winner === me.uid, opp = opponent();
   setLayer(false); $("weapons-panel").hidden = true;
-  $("end-emoji").innerHTML = icon(win ? "trophy" : "waves");
+  $("end-emoji").innerHTML = win ? MEDAL : icon("waves");
   $("end-title").textContent = win ? "Victoire !" : "Défaite…";
   $("end-sub").textContent = g.abandoned
     ? (g.abandoned === me.uid ? "Tu as abandonné la partie." : `${firstName(g.names?.[opp])} a abandonné. La victoire est pour toi !`)
@@ -765,7 +789,18 @@ function showEnd(g) {
   const mineShots = [...cellMarks(shots.filter((s) => s.by === me.uid)).values()].filter((s) => !s.trail);
   const hits = mineShots.filter((s) => s.result !== "miss").length;
   const lost = sunkOf(me.uid).size;
-  $("end-stats").innerHTML = `<div><b>${mineShots.length}</b><small>tirs</small></div><div><b>${mineShots.length ? Math.round((hits / mineShots.length) * 100) : 0} %</b><small>précision</small></div><div><b>${G.FLEET.length - lost}/${G.FLEET.length}</b><small>navires sauvés</small></div>`;
+  const sunkThem = sunkOf(opp).size;
+  const stats = [[mineShots.length, "", "tirs"], [mineShots.length ? Math.round((hits / mineShots.length) * 100) : 0, " %", "précision"], [sunkThem, `/${G.FLEET.length}`, "navires coulés"], [G.FLEET.length - lost, `/${G.FLEET.length}`, "navires sauvés"]];
+  $("end-stats").innerHTML = stats.map(([, suf, l], i) => `<div style="--i:${i}"><b data-suf="${suf}">0${suf}</b><small>${l}</small></div>`).join("");
+  // compteurs qui défilent
+  const t0 = performance.now() + 500;
+  const els = [...$("end-stats").querySelectorAll("b")];
+  const tick = (now) => {
+    const k = Math.min(1, Math.max(0, (now - t0) / 1200)), e = 1 - (1 - k) ** 3;
+    els.forEach((b, i) => (b.textContent = Math.round(stats[i][0] * e) + b.dataset.suf));
+    if (k < 1 && !$("end-overlay").hidden) requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
   $("end-replay").innerHTML = icon("replay") + (solo ? " Rejouer" : " Nouvelle partie à deux");
   // pluie de confettis ou de bulles
   const fx = $("end-fx"); fx.innerHTML = "";
