@@ -9,26 +9,34 @@
   <script>(() => { const t = localStorage.getItem("tc-theme") || "dark", light = ["light", "tropical", "glacial"].includes(t); const c = document.documentElement.classList; if (light) c.add("light"); c.add("theme-" + t); })();</script>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="assets/icons/icon-192.png">
-  <link rel="apple-touch-icon" href="assets/icons/icon-192.png">
+  <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Russo+One&display=swap">
-  <link rel="stylesheet" href="styles/base.css?v=41">
-  <link rel="stylesheet" href="styles/effects.css?v=41">
-  <link rel="stylesheet" href="styles/layout.css?v=41">
-  <link rel="stylesheet" href="styles/special-mode.css?v=41">
-  <link rel="stylesheet" href="styles/end-screen.css?v=41">
-  <link rel="stylesheet" href="styles/theme-light.css?v=41">
-  <link rel="stylesheet" href="styles/themes.css?v=41">
-  <link rel="stylesheet" href="styles/graphics.css?v=41">
-  <link rel="stylesheet" href="styles/placement.css?v=41">
-  <link rel="stylesheet" href="styles/responsive.css?v=41">
-  <link rel="stylesheet" href="styles/ambience-themes.css?v=41">
-  <script type="module" src="src/main.js?v=41"></script>
+  <link rel="stylesheet" href="styles/base.css?v=42">
+  <link rel="stylesheet" href="styles/effects.css?v=42">
+  <link rel="stylesheet" href="styles/layout.css?v=42">
+  <link rel="stylesheet" href="styles/special-mode.css?v=42">
+  <link rel="stylesheet" href="styles/end-screen.css?v=42">
+  <link rel="stylesheet" href="styles/theme-light.css?v=42">
+  <link rel="stylesheet" href="styles/themes.css?v=42">
+  <link rel="stylesheet" href="styles/graphics.css?v=42">
+  <link rel="stylesheet" href="styles/placement.css?v=42">
+  <link rel="stylesheet" href="styles/responsive.css?v=42">
+  <link rel="stylesheet" href="styles/ambience-themes.css?v=42">
+  <link rel="stylesheet" href="styles/splash.css?v=42">
+  <script type="module" src="src/main.js?v=42"></script>
 </head>
 <body>
+  <div id="splash" aria-hidden="true">
+    <div class="splash-radar"><span class="sweep"></span><img src="assets/icons/icon.svg" alt=""></div>
+    <div class="splash-title">Touché <b>Coulé</b></div>
+    <div class="splash-sub">Bataille navale</div>
+    <div class="splash-bar"><span></span></div>
+  </div>
+  <script>setTimeout(() => document.getElementById("splash")?.classList.add("gone"), 5000)</script>
   <header class="topbar">
     <div class="brand">
       <button id="btn-menu" class="icon-btn burger" aria-label="Menu"><i data-i="menu"></i><span id="menu-dot" class="nav-badge" hidden></span></button>

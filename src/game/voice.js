@@ -1,5 +1,5 @@
 // Reconnaissance de coordonnées dictées (« B7 », « bé sept »). Non utilisée pour l'instant.
-import { SIZE, LETTERS, FLEET, key, label, shipCells, canPlace, resolveShot } from "./rules.js?v=41";
+import { SIZE, LETTERS, FLEET, key, label, shipCells, canPlace, resolveShot } from "./rules.js?v=42";
 const LETTER_WORDS = {
   a: 0, ah: 0, ha: 0,
   b: 1, be: 1, bee: 1, bey: 1,

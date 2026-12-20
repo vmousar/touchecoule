@@ -1,7 +1,18 @@
 // Silhouettes de navires vues du dessus, dessinées en SVG (aucune image externe).
 // Le navire pointe vers la droite ; il est tourné de 90° quand il est vertical.
 
+import { flagSVG } from "./flags.js?v=42";
+
 const U = 100; // une case = 100 unités
+// Camouflage par nation : motif posé sur la coque (rien pour les marines à coque unie)
+const CAMO = { ru: "splinter", de: "splinter", gb: "dazzle", it: "dazzle", cn: "digital" };
+function camo(kind, L, seed) {
+  let r = seed; const rnd = () => ((r = (r * 9301 + 49297) % 233280) / 233280);
+  if (kind === "dazzle") { let g = ""; for (let x = -40; x < L + 40; x += 46) g += `<path d="M${x} 0 L${x + 26} 0 L${x - 14} 100 L${x - 40} 100 Z" fill="#1b2430" opacity=".32"/><path d="M${x + 26} 0 L${x + 34} 0 L${x - 6} 100 L${x - 14} 100 Z" fill="#fff" opacity=".22"/>`; return g; }
+  if (kind === "splinter") { let g = ""; for (let i = 0; i < L / 22; i++) { const x = rnd() * L, y = 20 + rnd() * 60, a = 14 + rnd() * 26; g += `<path d="M${x} ${y} l${a} ${-a * .4} l${-a * .3} ${a * .9} Z" fill="${i % 2 ? "#2b332e" : "#c9d1c4"}" opacity=".35"/>`; } return g; }
+  if (kind === "digital") { let g = ""; for (let i = 0; i < L / 9; i++) g += `<rect x="${Math.floor(rnd() * L / 8) * 8}" y="${20 + Math.floor(rnd() * 8) * 8}" width="8" height="8" fill="${i % 3 ? "#3d4a57" : "#c4cdd6"}" opacity=".35"/>`; return g; }
+  return "";
+}
 
 function shade(hex, f) {
   const n = parseInt(hex.slice(1), 16);
@@ -65,7 +76,7 @@ const DRAW = {
 
 let uid = 0;
 /** SVG d'un navire de `size` cases : coque ombrée (relief), vague d'étrave et sillage d'écume. */
-export function shipSVG(kind, size, vertical, color) {
+export function shipSVG(kind, size, vertical, color, nationId = null) {
   const L = size * U, id = "s" + (++uid);
   const body = (DRAW[kind] || DRAW.frigate)(L, color);
   const sub = kind === "sub";
@@ -85,7 +96,11 @@ export function shipSVG(kind, size, vertical, color) {
     <path d="M -50 44 Q -25 50 -50 56 M -30 40 Q -8 50 -30 60" stroke="#fff" stroke-width="2.5" fill="none" opacity=".5"/>
     <path d="M ${L - 16} ${50 - w / 2 + 2} Q ${L - 40} ${50 - w / 2 - 10} ${L - 80} ${50 - w / 2 - 12} M ${L - 16} ${50 + w / 2 - 2} Q ${L - 40} ${50 + w / 2 + 10} ${L - 80} ${50 + w / 2 + 12}" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" opacity=".7"/></g>`;
   const shine = `<path d="${sub ? `M 14 50 Q 18 29 60 28 L ${L - 50} 28 Q ${L - 4} 32 ${L - 4} 50 Q ${L - 4} 68 ${L - 50} 72 L 60 72 Q 18 71 14 50 Z` : hullPath(kind, L)}" fill="url(#${id}g)"/>`;
-  const inner = `${wake}${body}${shine}`;
+  const outline = sub ? `M 14 50 Q 18 29 60 28 L ${L - 50} 28 Q ${L - 4} 32 ${L - 4} 50 Q ${L - 4} 68 ${L - 50} 72 L 60 72 Q 18 71 14 50 Z` : hullPath(kind, L);
+  const pattern = nationId && CAMO[nationId] && !sub ? `<clipPath id="${id}c"><path d="${outline}"/></clipPath><g clip-path="url(#${id}c)">${camo(CAMO[nationId], L, size * 7 + kind.length)}</g>` : "";
+  // pavillon national à la poupe (orienté dans le sens du navire)
+  const flag = nationId ? flagSVG(nationId, sub ? L * .3 : 18, sub ? 40 : 38, sub ? 26 : 30) : "";
+  const inner = `${wake}${body}${pattern}${shine}${flag}`;
   if (!vertical) return `<svg viewBox="0 0 ${L} ${U}" preserveAspectRatio="none" overflow="visible" aria-hidden="true">${defs}${inner}</svg>`;
   return `<svg viewBox="0 0 ${U} ${L}" preserveAspectRatio="none" overflow="visible" aria-hidden="true">${defs}<g transform="translate(${U} 0) rotate(90)">${inner}</g></svg>`;
 }

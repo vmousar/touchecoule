@@ -1,8 +1,8 @@
 // Dessin des grilles : cases, navires (SVG), zones sonar et trajets de torpille, miniatures.
-import * as G from "../game/index.js?v=41";
-import { $ } from "../ui/dom.js?v=41";
-import { shipSVG } from "./ships.js?v=41";
-import { nation, shipInfo } from "../data/nations.js?v=41";
+import * as G from "../game/index.js?v=42";
+import { $ } from "../ui/dom.js?v=42";
+import { shipSVG } from "./ships.js?v=42";
+import { nation, shipInfo } from "../data/nations.js?v=42";
 
 export function grid(el, cellFn) {
   el.innerHTML = "";
@@ -35,7 +35,7 @@ export function drawShips(layerId, list, owner, pickedId = null) {
     d.title = info.label;
     d.style.gridColumn = `${x0 + 2} / span ${vertical ? 1 : n}`;
     d.style.gridRow = `${y0 + 2} / span ${vertical ? n : 1}`;
-    d.innerHTML = shipSVG(info.kind, n, vertical, nation(nationId).hull);
+    d.innerHTML = shipSVG(info.kind, n, vertical, nation(nationId).hull, nationId);
     const t0 = sinkingAt.get(`${owner}:${ship.id}`);
     if (cls === "sunk" && t0 !== undefined && performance.now() - t0 < SINK_MS + 1500) {
       // l'animation reprend là où elle en était si la grille est redessinée

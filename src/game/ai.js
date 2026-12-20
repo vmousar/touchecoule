@@ -1,5 +1,5 @@
 // IA de l'adversaire ordinateur : choix du prochain tir selon le niveau.
-import { SIZE, LETTERS, FLEET, key, label, shipCells, canPlace, resolveShot } from "./rules.js?v=41";
+import { SIZE, LETTERS, FLEET, key, label, shipCells, canPlace, resolveShot } from "./rules.js?v=42";
 /**
  * Choisit la prochaine case à viser.
  * @param shots   tirs déjà faits par l'IA : [{ x, y, result: "miss"|"hit"|"sunk", sunkCells?: [[x,y],...] }]
