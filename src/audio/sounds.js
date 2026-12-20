@@ -205,6 +205,8 @@ export const sounds = {
   invalid: play(() => tone(160, 0.15, { type: "square", gain: 0.08 })),
   // C'est à toi de jouer
   yourTurn: play(() => { tone(880, 0.15, { gain: 0.15 }); tone(1320, 0.25, { gain: 0.15, delay: 0.12 }); }),
+  // Réaction rapide reçue : petit « pop »
+  reaction: play(() => { tone(990, 0.07, { type: "triangle", gain: 0.1 }); tone(1480, 0.1, { type: "triangle", gain: 0.08, delay: 0.06 }); }),
   // L'adversaire a rejoint la partie
   join: play(() => [523, 659, 784].forEach((f, i) => tone(f, 0.2, { type: "triangle", gain: 0.15, delay: i * 0.1 }))),
   win: play(() => [523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone(f, 0.3, { type: "triangle", gain: 0.2, delay: i * 0.15 }))),

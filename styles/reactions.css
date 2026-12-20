@@ -1,0 +1,18 @@
+/* Réactions rapides : plateau d'emojis/phrases et bulle passagère (ne bloque jamais les appuis) */
+.react-tray { left: 8px; right: 8px; max-width: 380px; margin-left: auto; grid-template-columns: repeat(4, 1fr); gap: 6px; padding: 10px; }
+.react-item { border: 1px solid var(--line, #2f73a8); background: #0a2a48; color: inherit; border-radius: 12px; padding: 8px 6px; font: inherit; font-size: .85rem; cursor: pointer; line-height: 1.15; }
+.react-item.emoji { font-size: 1.5rem; padding: 4px; }
+.react-item:not(.emoji) { grid-column: span 2; }
+.react-item:active { transform: scale(.94); }
+html.light .react-item, html.theme-tropical .react-item, html.theme-glacial .react-item { background: #fff; border-color: #c3d3e3; }
+html.theme-radar .react-item { background: #06301a; border-color: #2a8a52; }
+
+.react-bubble { position: fixed; z-index: 40; top: calc(88px + env(safe-area-inset-top)); left: 14px; max-width: min(70vw, 320px);
+  pointer-events: none; display: grid; gap: 2px; padding: 8px 14px; border-radius: 18px 18px 18px 4px;
+  background: #fff; color: #12263a; box-shadow: 0 8px 24px #0008; font-weight: 600;
+  opacity: 0; transform: translateY(-8px) scale(.9); transition: opacity .25s, transform .25s cubic-bezier(.3,1.6,.5,1); }
+.react-bubble.mine { left: auto; right: 14px; border-radius: 18px 18px 4px 18px; background: #d9f7ef; }
+.react-bubble.show { opacity: 1; transform: none; }
+.react-bubble small { font-size: .7rem; font-weight: 500; opacity: .65; }
+.react-bubble.big span { font-size: 2.2rem; line-height: 1.1; }
+@media (min-width: 760px) { .react-bubble { left: calc(50vw - 360px); } .react-bubble.mine { right: calc(50vw - 360px); left: auto; } }

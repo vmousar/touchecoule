@@ -1,0 +1,11 @@
+<!DOCTYPE html><html><head><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="/styles/base.css"><link rel="stylesheet" href="/styles/reactions.css"></head>
+<body><main><section id="screen-game" class="screen"><div class="hud"><button class="hud-btn">H</button><div class="hud-mid" style="flex:1">Moi VS Toto</div>
+<button id="btn-react" class="hud-btn react" hidden><i data-i="chat"></i></button><div id="react-tray" class="popover react-tray" hidden></div><button class="hud-btn">⚙</button></div>
+<div style="height:400px;background:#fcc"></div><div id="react-bubble" class="react-bubble" hidden></div></section></main>
+<script type="module">
+import { initReactions, setReactionsAvailable, showReaction } from "/src/ui/reactions.js";
+import { hydrateIcons } from "/src/ui/icons.js"; hydrateIcons();
+window.sent=[]; initReactions(async t=>{sent.push(t); showReaction(t,"Toi",true);}); setReactionsAvailable(true);
+window.showReaction=showReaction;
+</script></body></html>

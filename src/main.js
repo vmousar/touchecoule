@@ -6,19 +6,20 @@ import {
   signInAnonymously, updateProfile, signInWithPopup, signInWithRedirect, getRedirectResult, onAuthStateChanged, signOut,
   doc, collection, addDoc, setDoc, getDoc, getDocs, onSnapshot, query, where, orderBy,
   runTransaction, serverTimestamp, deleteDoc, updateDoc, writeBatch,
-} from "./firebase/client.js?v=42";
-import * as G from "./game/index.js?v=42";
-import { sounds, unlock } from "./audio/sounds.js?v=42";
-import { NATIONS, nation, shipInfo } from "./data/nations.js?v=42";
-import { shipSVG } from "./render/ships.js?v=42";
-import { icon, hydrateIcons } from "./ui/icons.js?v=42";
-import { $, show, toast } from "./ui/dom.js?v=42";
-import "./ui/pwa.js?v=42";
-import "./ui/settings.js?v=42";
-import { grid, drawShips, drawSonar, miniGrid, sinkingAt, SINK_MS } from "./render/board.js?v=42";
-import { shotPopup, impact, torpedo, lineTorpedo, sonarPing, reduceMotion } from "./render/effects.js?v=42";
-import { hideSplash } from "./ui/splash.js?v=42";
-import { MEDAL } from "./render/medal.js?v=42";
+} from "./firebase/client.js?v=43";
+import * as G from "./game/index.js?v=43";
+import { sounds, unlock } from "./audio/sounds.js?v=43";
+import { NATIONS, nation, shipInfo } from "./data/nations.js?v=43";
+import { shipSVG } from "./render/ships.js?v=43";
+import { icon, hydrateIcons } from "./ui/icons.js?v=43";
+import { $, show, toast } from "./ui/dom.js?v=43";
+import "./ui/pwa.js?v=43";
+import "./ui/settings.js?v=43";
+import { grid, drawShips, drawSonar, miniGrid, sinkingAt, SINK_MS } from "./render/board.js?v=43";
+import { shotPopup, impact, torpedo, lineTorpedo, sonarPing, reduceMotion } from "./render/effects.js?v=43";
+import { hideSplash } from "./ui/splash.js?v=43";
+import { MEDAL } from "./render/medal.js?v=43";
+import { initReactions, setReactionsAvailable, showReaction } from "./ui/reactions.js?v=43";
 hydrateIcons();
 // Bannière d'accueil : deux navires qui traversent la mer
 document.querySelectorAll(".hero-ship").forEach((el, i) => { el.innerHTML = shipSVG(i ? "frigate" : "carrier", i ? 3 : 5, false, i ? "#8a97a6" : "#6f7f90"); });
@@ -397,7 +398,7 @@ let gameId = null, game = null, shots = [], myFleet = null, oppFleet = null;
 let unsubGame = null, unsubShots = null;
 let seenResults = new Set(), resolving = new Set(), firstShotsLoad = true;
 let placing = [], selected = G.FLEET[0].id, horizontal = true, hoverCell = null, selShip = null;
-let lastStatus = null, lastTurn = null, prevJam = null;
+let lastStatus = null, lastTurn = null, prevJam = null, lastReactAt = null;
 
 function leaveGame() {
   hideEnd?.();
@@ -418,7 +419,7 @@ async function openGame(id, push = true) {
   $("status").textContent = "Chargement…";
   $("log").innerHTML = "";
   seenResults = new Set(); resolving = new Set(); firstShotsLoad = true;
-  placing = []; lastStatus = lastTurn = null;
+  placing = []; lastStatus = lastTurn = null; lastReactAt = null;
 
   const ref = doc(db, "games", id);
   try {
@@ -518,6 +519,7 @@ function onGame(g) {
   if (prevStatus && g.jam === me.uid && prevJam !== me.uid && solo == null) toast("📡 Tu es brouillé : tu passeras ton prochain tour", 3500);
   prevJam = g.jam;
   $("hud-special").hidden = !g.special;
+  onReaction(g, prevStatus);
   autoFleetLayer(g, prevStatus, prevTurn);
   updateTitle(g);
   keepAwake(g.status === "playing");
@@ -525,6 +527,29 @@ function onGame(g) {
   renderAll();
   resolvePending();
 }
+
+// ---------- Réactions rapides (parties à deux) ----------
+// Stockées dans le champ « reaction » du document de partie : pas de nouvelle règle Firestore.
+function onReaction(g, prevStatus) {
+  const opp = opponent();
+  setReactionsAvailable(!solo && !!opp && g.status !== "waiting");
+  const r = g.reaction;
+  if (!r || r.at === lastReactAt) return;
+  const first = lastReactAt === null && !prevStatus;
+  lastReactAt = r.at;
+  if (first || r.by !== opp) return; // pas de vieille réaction à l'ouverture, et la mienne est déjà affichée
+  showReaction(r.t, firstName(g.names?.[opp]) || "Adversaire");
+  sounds.reaction();
+  navigator.vibrate?.(40);
+}
+initReactions(async (t) => {
+  if (!gameId || solo) return;
+  const at = Date.now();
+  showReaction(t, "Toi", true);
+  lastReactAt = at;
+  try { await updateDoc(doc(db, "games", gameId), { reaction: { by: me.uid, t, at } }); }
+  catch (e) { toast("Réaction non envoyée : " + (e.code || e.message)); }
+});
 
 async function loadOpponentFleet() {
   if (oppFleet) return;
