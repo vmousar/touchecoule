@@ -1,21 +1,28 @@
 // Contrôleur de l'application : connexion, accueil, parties à deux (Firestore), partie contre l'IA,
 // mise en place de la flotte, armes spéciales. Il relie la logique (game/), le rendu (render/),
 // le son (audio/) et les données (firebase/).
-import { loadFirebase } from "./firebase/load.js?v=46";
-import * as G from "./game/index.js?v=46";
-import { sounds, unlock } from "./audio/sounds.js?v=46";
-import { NATIONS, nation, shipInfo } from "./data/nations.js?v=46";
-import { shipSVG } from "./render/ships.js?v=46";
-import { icon, hydrateIcons } from "./ui/icons.js?v=46";
-import { $, show, toast } from "./ui/dom.js?v=46";
-import "./ui/pwa.js?v=46";
-import "./ui/settings.js?v=46";
-import { grid, drawShips, drawSonar, miniGrid, sinkingAt, SINK_MS } from "./render/board.js?v=46";
-import { shotPopup, impact, torpedo, lineTorpedo, sonarPing, reduceMotion } from "./render/effects.js?v=46";
-import { hideSplash } from "./ui/splash.js?v=46";
-import { MEDAL } from "./render/medal.js?v=46";
-import { initConnection, report as reportConn, setConnVisible, setDuo, isOffline } from "./ui/connection.js?v=46";
-import { initReactions, setReactionsAvailable, showReaction } from "./ui/reactions.js?v=46";
+import { loadFirebase } from "./firebase/load.js?v=47";
+import * as G from "./game/index.js?v=47";
+import { sounds, unlock } from "./audio/sounds.js?v=47";
+import { NATIONS, nation, shipInfo } from "./data/nations.js?v=47";
+import { shipSVG } from "./render/ships.js?v=47";
+import { icon, hydrateIcons } from "./ui/icons.js?v=47";
+import { $, show, toast } from "./ui/dom.js?v=47";
+import "./ui/pwa.js?v=47";
+import "./ui/settings.js?v=47";
+import { grid, drawShips, drawSonar, miniGrid, sinkingAt, SINK_MS } from "./render/board.js?v=47";
+import { shotPopup, impact, torpedo, lineTorpedo, sonarPing, reduceMotion } from "./render/effects.js?v=47";
+import { hideSplash } from "./ui/splash.js?v=47";
+import { MEDAL } from "./render/medal.js?v=47";
+import { initConnection, report as reportConn, setConnVisible, setDuo, isOffline } from "./ui/connection.js?v=47";
+import { initReactions, setReactionsAvailable, showReaction } from "./ui/reactions.js?v=47";
+import { setContext } from "./online/context.js?v=47";
+import { watchProfile, getProfile, onProfile } from "./online/profile.js?v=47";
+import { syncRatings, pointsFor, isRanked } from "./online/rating.js?v=47";
+import { startSearch, isSearching } from "./online/matchmaking.js?v=47";
+import { updateClock, stopClock, setActiveGames } from "./online/clock.js?v=47";
+import { watchFriends } from "./online/friends.js?v=47";
+import { openLeague } from "./online/league.js?v=47";
 const FB = await loadFirebase();
 const {
   auth, db, provider, firebaseReady,
@@ -23,6 +30,13 @@ const {
   doc, collection, addDoc, setDoc, getDoc, getDocs, onSnapshot, query, where, orderBy,
   runTransaction, serverTimestamp, deleteDoc, updateDoc, writeBatch,
 } = FB;
+// Modules « en ligne » (classement, appariement, amis) : ils passent par ce contexte
+setContext({
+  FB, me: () => me, openGame: (id) => { hideEnd(); setMenu(false); openGame(id); }, quickSolo: () => quickSolo(),
+  askPseudo: (m) => askPseudo(m), needsNetwork: (w) => needsNetwork(w), openLeague: (t) => openLeague(t),
+  createGame: (o) => createGame(o),
+  joinGame: async (code) => { try { await joinGame(doc(db, "games", code)); return true; } catch { return false; } },
+});
 hydrateIcons();
 // Bannière d'accueil : deux navires qui traversent la mer
 document.querySelectorAll(".hero-ship").forEach((el, i) => { el.innerHTML = shipSVG(i ? "frigate" : "carrier", i ? 3 : 5, false, i ? "#8a97a6" : "#6f7f90"); });
@@ -130,6 +144,9 @@ onAuthStateChanged(auth, async (user) => {
   $("menu-name").textContent = guest ? "Invité" : me.displayName || "Joueur";
   $("hello").textContent = `Bonjour ${firstName(me.displayName)} !`;
   setConnVisible(!guest);
+  $("btn-league").hidden = guest;
+  watchProfile(user?.uid || null);
+  watchFriends(user?.uid || null);
   if (guest) {
     unsubList?.(); unsubList = null; unsubConn?.(); unsubConn = null;
     const pending = new URLSearchParams(location.search).get("partie");
@@ -190,8 +207,25 @@ function watchMyGames() {
     }
     notifyTurns();
     renderGameList();
+    onlineChanged();
   });
 }
+/** Parties classées : points à compter, signes de vie, invitations de recherche oubliées. */
+function onlineChanged() {
+  syncRatings(onlineGames);
+  setActiveGames(onlineGames.filter((g) => g.ranked && ["placing", "playing"].includes(g.status)).map((g) => g.id));
+  for (const g of onlineGames) if (g.ranked && g.status === "waiting" && g.players[0] === me.uid && !isSearching(g.id) && !isSearching()) deleteDoc(doc(db, "games", g.id)).catch(() => {});
+}
+onProfile((p) => {
+  if (p && me && !me.guest) syncRatings(onlineGames);
+  $("ranked-sub").textContent = p ? `${p.name} · ${p.elo} points · adversaire de ton niveau` : "un adversaire de ton niveau, en direct";
+});
+$("btn-ranked").onclick = () => startSearch();
+$("menu-ranked").onclick = () => { setMenu(false); startSearch(); };
+$("btn-board").onclick = () => openLeague("classement");
+$("btn-friends").onclick = () => openLeague("amis");
+$("menu-league").onclick = () => { setMenu(false); leaveGame(); openLeague("classement"); };
+$("btn-league").onclick = () => { setMenu(false); leaveGame(); openLeague(+($("league-dot").textContent || 0) ? "amis" : "classement"); };
 
 // ---------- Notifications : c'est à moi de jouer dans une autre partie ----------
 const needsMe = (g) => (g.status === "playing" && g.turn === me.uid) || (g.status === "placing" && !g.ready?.[me.uid]) || rematchOffer(g);
@@ -368,6 +402,7 @@ function renderGameList() {
     const li = document.createElement("li");
     const info = document.createElement("span");
     info.textContent = `${opp ? "vs " + firstName(g.names?.[opp]) : "En attente d'adversaire"} — ${statusLabel(g)}`;
+    if (g.ranked) info.insertAdjacentHTML("beforeend", ' <span class="tag-ranked">classée</span>');
     const open = document.createElement("button");
     open.className = "btn"; open.textContent = "Ouvrir";
     open.onclick = () => { setMenu(false); openGame(g.id); };
@@ -401,23 +436,36 @@ function statusLabel(g) {
 $("btn-new").onclick = async () => {
   if (needsNetwork("créer une partie à deux")) return;
   if (me?.guest) { askPseudo("Pour jouer à deux, choisis un pseudo ou connecte-toi avec Google."); return; }
-  // L'identifiant de la partie est un code court facile à dicter (sans 0/O, 1/I/L)
-  const data = newGameData(specialOn());
+  const code = await createGame();
+  if (code) openGame(code);
+};
+/**
+ * Crée une partie à deux en attente et renvoie son code (court, facile à dicter, sans 0/O, 1/I/L).
+ * ranked : partie classée (appariement) ; friendly : défi à un ami. Ces deux-là n'affichent que le pseudo public.
+ */
+async function createGame({ ranked = false, friendly = false } = {}) {
+  const p = getProfile();
+  const extra = ranked ? { ranked: true, pub: true, elo: { [me.uid]: p.elo }, seen: { [me.uid]: serverTimestamp() } } : friendly && p ? { pub: true } : {};
+  const data = newGameData(ranked ? false : specialOn(), extra);
   for (let i = 0; i < 6; i++) {
     const code = newCode(), ref = doc(db, "games", code);
     try {
       const ok = await runTransaction(db, async (tx) => { if ((await tx.get(ref)).exists()) return false; tx.set(ref, data); return true; });
-      if (ok !== false) return openGame(code);
+      if (ok !== false) return code;
     } catch (e) { if (i === 5) toast("Création impossible : " + e.code); }
   }
-};
+  return null;
+}
+/** Nom et photo montrés à l'adversaire : pseudo public seulement pour les parties avec des inconnus ou des amis du classement. */
+const shownName = (pub) => (pub && getProfile()?.name) || me.displayName || "Joueur";
+const shownPhoto = (pub) => (pub ? "" : me.photoURL || "");
 /** Nouvelle partie à deux en attente d'adversaire, créée par moi. */
 function newGameData(special, extra = {}) {
   return {
     players: [me.uid],
-    names: { [me.uid]: me.displayName || "Joueur" },
+    names: { [me.uid]: shownName(extra.pub) },
     nations: { [me.uid]: myNation },
-    photos: { [me.uid]: me.photoURL || "" },
+    photos: { [me.uid]: shownPhoto(extra.pub) },
     status: "waiting", ready: {}, turn: null, winner: null,
     special, weapons: special ? { [me.uid]: G.initialWeapons() } : {}, jam: null, bonus: null,
     createdAt: serverTimestamp(), updatedAt: serverTimestamp(), ...extra,
@@ -444,7 +492,7 @@ async function rematch(id = gameId) {
           if (r.exists() && (r.data().players.includes(me.uid) || r.data().status === "waiting")) return old.rematch;
         }
         if ((await tx.get(ref)).exists()) return null;
-        tx.set(ref, newGameData(!!old.special, { rematchOf: id }));
+        tx.set(ref, newGameData(!!old.special, { rematchOf: id, ...(old.pub && getProfile() ? { pub: true } : {}) }));
         tx.update(oldRef, { rematch: c, rematchBy: me.uid, updatedAt: serverTimestamp() });
         return c;
       });
@@ -493,7 +541,7 @@ let lastStatus = null, lastTurn = null, prevJam = null, lastReactAt = null, prev
 function leaveGame() {
   hideEnd?.();
   unsubGame?.(); unsubShots?.(); unsubGame = unsubShots = null;
-  setDuo(false);
+  setDuo(false); stopClock();
   document.body.classList.remove("placing");
   setTimeout(() => { if (me && !me.guest) notifyTurns(); });
   clearTimeout(cpuTimer); solo = null;
@@ -538,11 +586,14 @@ async function joinGame(ref) {
     const g = (await tx.get(ref)).data();
     if (g.players.includes(me.uid)) return;
     if (g.players.length !== 1 || g.status !== "waiting") throw Object.assign(new Error(), { code: "partie-complete" });
+    const ranked = g.ranked ? { [`elo.${me.uid}`]: getProfile()?.elo, [`seen.${me.uid}`]: serverTimestamp(), turnAt: serverTimestamp() } : {};
+    if (g.ranked && !getProfile()) throw Object.assign(new Error(), { code: "profil-manquant" });
     tx.update(ref, {
+      ...ranked,
       players: [g.players[0], me.uid],
-      [`names.${me.uid}`]: me.displayName || "Joueur",
+      [`names.${me.uid}`]: shownName(g.pub),
       [`nations.${me.uid}`]: myNation,
-      [`photos.${me.uid}`]: me.photoURL || "",
+      [`photos.${me.uid}`]: shownPhoto(g.pub),
       ...(g.special ? { [`weapons.${me.uid}`]: G.initialWeapons() } : {}),
       status: "placing", updatedAt: serverTimestamp(),
     });
@@ -555,7 +606,7 @@ function onGame(g) {
   const prevStatus = lastStatus, prevTurn = lastTurn;
   game = g; lastStatus = g.status; lastTurn = g.turn;
   const opp = opponent();
-  $("vs-me").textContent = `${nation(nationOf(me.uid)).flag} ${firstName(me.displayName)}`;
+  $("vs-me").textContent = `${nation(nationOf(me.uid)).flag} ${firstName(g.names?.[me.uid] || me.displayName)}`;
   $("vs-opp").textContent = opp ? `${firstName(g.names?.[opp])} ${g.ready?.[opp] || solo ? nation(nationOf(opp)).flag : ""}` : "…";
   $("flag-me").textContent = nation(nationOf(me.uid)).flag;
   $("flag-enemy").textContent = opp && (g.ready?.[opp] || solo) ? nation(nationOf(opp)).flag : "";
@@ -600,7 +651,7 @@ function onGame(g) {
     if (g.turn === me.uid) { st.textContent = "🎯 À toi de tirer !"; st.classList.add("myturn"); }
     else st.textContent = solo ? "L'IA vise…" : "L'adversaire vise…";
   } else if (g.status === "finished") {
-    st.textContent = g.winner === me.uid ? "Victoire ! Tu as coulé toute sa flotte." : "Défaite… ta flotte est au fond de l'eau.";
+    st.textContent = endReason(g) || (g.winner === me.uid ? "Victoire ! Tu as coulé toute sa flotte." : "Défaite… ta flotte est au fond de l'eau.");
     if (prevStatus && prevStatus !== "finished") {
       (g.winner === me.uid ? sounds.win : sounds.lose)();
       clearTimeout(endTimer); endTimer = setTimeout(() => showEnd(g), 2600);
@@ -620,8 +671,26 @@ function onGame(g) {
   updateTitle(g);
   keepAwake(g.status === "playing");
 
+  if (!solo) updateClock(gameId, g, { autoReady, pendingBy: (uid) => shots.some((s) => s.by === uid && s.result == null) });
   renderAll();
   resolvePending();
+}
+/** Partie classée : mise en place pas validée à temps, on valide la flotte telle qu'elle est. */
+let autoReadyBusy = false;
+function autoReady() {
+  if (autoReadyBusy || !game || game.ready?.[me.uid]) return;
+  autoReadyBusy = true;
+  if (!G.validateFleet(placing)) placing = G.randomFleet();
+  toast("⏱ Temps écoulé : ta flotte est validée telle quelle");
+  $("btn-ready").disabled = false;
+  Promise.resolve($("btn-ready").onclick()).finally(() => setTimeout(() => (autoReadyBusy = false), 3000));
+}
+/** Fin par temps dépassé ou déconnexion (parties classées). */
+function endReason(g) {
+  const opp = firstName(g.names?.[opponent()]), win = g.winner === me.uid;
+  if (g.reason === "temps") return win ? `Victoire : ${opp} a dépassé son temps.` : "Défaite : temps dépassé.";
+  if (g.reason === "deconnexion") return win ? `Victoire : ${opp} s'est déconnecté plus de 60 s.` : "Défaite : tu as été déconnecté trop longtemps.";
+  return "";
 }
 
 // ---------- Réactions rapides (parties à deux) ----------
@@ -728,11 +797,14 @@ function showEnd(g) {
   setLayer(false); $("weapons-panel").hidden = true;
   $("end-emoji").innerHTML = win ? MEDAL : icon("waves");
   $("end-title").textContent = win ? "Victoire !" : "Défaite…";
-  $("end-sub").textContent = g.abandoned
+  const pts = pointsFor(g, me.uid);
+  $("end-points").hidden = pts == null;
+  if (pts != null) { $("end-points").textContent = `Classement : ${pts > 0 ? "+" : ""}${pts} points`; $("end-points").className = "end-points " + (pts > 0 ? "up" : "down"); }
+  $("end-sub").textContent = endReason(g) || (g.abandoned
     ? (g.abandoned === me.uid ? "Tu as abandonné la partie." : `${firstName(g.names?.[opp])} a abandonné. La victoire est pour toi !`)
     : win
     ? `Tu as coulé toute la flotte ${nation(nationOf(opp)).flag} de ${firstName(g.names?.[opp])}.`
-    : `${firstName(g.names?.[opp])} a envoyé ta flotte ${nation(nationOf(me.uid)).flag} par le fond.`;
+    : `${firstName(g.names?.[opp])} a envoyé ta flotte ${nation(nationOf(me.uid)).flag} par le fond.`);
   const mineShots = [...G.cellMarks(shots.filter((s) => s.by === me.uid)).values()].filter((s) => !s.trail);
   const hits = mineShots.filter((s) => s.result !== "miss").length;
   const lost = sunkOf(me.uid).size;
@@ -887,7 +959,7 @@ function resolveIncoming(gameId, myFleet, shots, resolving) {
         tx.update(refs[i], upd);
       });
       const sonarOnly = list.every((s) => s.kind === "sonar");
-      tx.update(gRef, { ...G.turnAfter(gsnap.data(), list[0].by, me.uid, { ...r, sonarOnly }), updatedAt: serverTimestamp() });
+      tx.update(gRef, { ...G.turnAfter(gsnap.data(), list[0].by, me.uid, { ...r, sonarOnly }), turnAt: serverTimestamp(), updatedAt: serverTimestamp() });
     }).catch((e) => { resolving.delete(gid); console.error(e); });
   }
 }
@@ -1373,6 +1445,7 @@ $("btn-ready").onclick = async () => {
       if (g.players.length === 2 && g.players.every((p) => ready[p])) {
         upd.status = "playing";
         upd.turn = g.players[Math.random() < 0.5 ? 0 : 1];
+        upd.turnAt = serverTimestamp(); // départ du chrono (parties classées)
       }
       tx.update(ref, upd);
     });

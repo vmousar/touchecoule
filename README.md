@@ -14,6 +14,8 @@ Bataille navale **à deux joueurs en ligne**, chacun avec **son propre compte Gm
 4. À ton tour, touche une case de la grille ennemie. Pendant le tour adverse, ta flotte s'affiche toute seule (désactivable dans ⚙️).
 5. Le premier qui coule toute la flotte adverse gagne. À la fin, les navires restants de l'adversaire sont révélés.
 
+**En ligne (classé, façon Chess.com)** : connecte-toi (Google ou pseudo), choisis un pseudo public puis touche **Partie classée** : l'appli te trouve un adversaire de niveau proche (l'écart accepté s'élargit avec l'attente ; après 60 s, elle propose de jouer contre l'IA). 40 s par tir (90 s pour placer la flotte), et un joueur qui ne donne plus signe de vie pendant 60 s perd la partie (compte à rebours chez l'adversaire, la partie continue s'il revient à temps). Points Elo, page **Classement** (top 50 mondial ou entre amis, ta position) et **Amis** (code ami ou pseudo, demandes, qui est en ligne, défi en un toucher). Seuls le pseudo public, les points et le bilan sont visibles des autres.
+
 **Nations** : France, Russie, États-Unis, Royaume-Uni, Allemagne, Japon, Chine, Italie et Inde, chacune avec ses vrais navires (dessinés en SVG dans `ships.js`, noms dans `nations.js`). En solo, la France affronte la Russie par défaut ; à deux, chacun choisit sa nation au moment de placer sa flotte.
 
 Flotte : porte-avions (5), croiseur (4), contre-torpilleur (3), sous-marin (3), torpilleur (2). Les navires ne peuvent pas se toucher. Quand tu touches, tu rejoues.

@@ -26,6 +26,7 @@ src/
     weapons.js           mode spécial : armes, rechargement, tirs groupés, passage de la main
     ai.js                choix du tir de l'IA selon le niveau
     marks.js             marques des tirs sur une grille
+    elo.js               calcul des points et délais des parties classées
     voice.js             lecture de coordonnées dictées (non utilisée)
     index.js             point d'entrée (réexporte tout)
   render/                dessin, sans règles de jeu
@@ -38,6 +39,14 @@ src/
     settings.js          son, volume, thème
     pwa.js               service worker, bouton Installer
     icons.js             icônes SVG
+  online/                en ligne : partie classée, classement, amis (passe par context.js, rempli par main.js)
+    context.js           Firebase + actions de partie prêtées par main.js, heure du serveur estimée
+    profile.js           profil public (pseudo choisi, points, code ami), présence « en ligne »
+    rating.js            points Elo : défaite provisoire au début, changée en victoire si on gagne
+    matchmaking.js       file d'attente, adversaire de niveau proche, proposition de jouer contre l'IA
+    clock.js             chrono par tir, signes de vie, victoire si l'adversaire dépasse son temps ou disparaît 60 s
+    friends.js           demandes d'ami, défis, présence
+    league.js            écran Classement et amis
   audio/sounds.js        bruitages synthétisés (Web Audio)
   data/nations.js        nations, couleurs et noms des navires
   firebase/
@@ -45,6 +54,12 @@ src/
     client.js            initialisation + seul point d'import du SDK Firebase
 tests/game.test.mjs      tests de la logique (node tests/game.test.mjs)
 ```
+
+## Données Firestore des parties en ligne
+- `players/{uid}` profil public (pseudo, points, bilan, code ami) ; `players/{uid}/results/{partie}` parties déjà comptées ; `players/{uid}/friends/{ami}` liste d'amis (`sent`, `received`, `friends`, défi en cours).
+- `codes/{code}` code ami vers joueur ; `presence/{uid}` dernier signe de vie (lisible par les amis) ; `queue/{uid}` file d'attente de la partie classée.
+- Partie classée : `ranked`, `elo` (points de chacun au début), `seen` (signes de vie), `turnAt` (début du tour), `reason` (`temps` ou `deconnexion`).
+- Pas de serveur : chaque appareil écrit ses propres points, les règles Firestore vérifient les calculs et les délais.
 
 ## Règles de dépendance
 - `game/` n'importe rien d'autre que `game/`.
