@@ -1,0 +1,28 @@
+/* Écran de fin de partie */
+/* ---------- Écran de fin ---------- */
+.end-overlay { position: fixed; inset: 0; z-index: 80; display: flex; align-items: center; justify-content: center; padding: 20px;
+  background: radial-gradient(circle at 50% 40%, #0b3a63ee, #020a14f7); backdrop-filter: blur(6px); animation: fadein .4s; }
+.end-overlay.lose { background: radial-gradient(circle at 50% 40%, #3a1414ee, #05060bf7); }
+@keyframes fadein { from { opacity: 0; } }
+.end-card { position: relative; z-index: 2; width: min(92vw, 380px); text-align: center; padding: 26px 20px; border-radius: 22px;
+  background: #0a2038e6; border: 1px solid #33e1ff66; box-shadow: 0 20px 60px #000c; animation: pop .5s cubic-bezier(.2,1.4,.4,1); }
+.lose .end-card { border-color: #ff7a3d66; background: #2a0f14e6; }
+@keyframes pop { from { transform: scale(.6); opacity: 0; } }
+.end-emoji { font-size: 4.5rem; line-height: 1; animation: bob 1.6s ease-in-out infinite; }
+@keyframes bob { 50% { transform: translateY(-8px) rotate(-6deg); } }
+.end-card h2 { font-size: 2rem; margin: 10px 0 4px; }
+.win .end-card h2 { color: #ffd34d; text-shadow: 0 0 16px #ffd34d88; }
+.lose .end-card h2 { color: #ff9a7a; }
+.end-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 16px 0; }
+.end-stats div { background: #ffffff10; border-radius: 12px; padding: 8px 4px; display: grid; }
+.end-stats b { font-size: 1.2rem; }
+.end-stats small { color: var(--muted); font-size: .75rem; }
+.end-actions { display: grid; gap: 10px; }
+.end-actions .btn { padding: 14px; font-size: 1.05rem; }
+.end-fx { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 1; }
+.end-fx span { position: absolute; top: -40px; font-size: 1.6rem; animation: fall linear infinite; }
+.lose .end-fx span { top: auto; bottom: -40px; animation-name: rise; opacity: .7; }
+@keyframes fall { to { transform: translateY(110vh) rotate(360deg); } }
+@keyframes rise { to { transform: translateY(-110vh); } }
+.sound-set { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.sound-set .vol { flex: 1; min-width: 120px; accent-color: var(--accent); }

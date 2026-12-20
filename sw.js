@@ -1,8 +1,14 @@
 // Service worker : l'app s'ouvre même sans réseau (le jeu en ligne, lui, a besoin d'Internet).
-const VERSION = "tc-v39";
+const VERSION = "tc-v40";
 const SHELL = [
-  "./", "index.html", "styles.css", "app.js", "game.js", "sounds.js", "nations.js", "ships.js", "firebase-config.js",
-  "icons.js", "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png",
+  "./", "index.html", "manifest.webmanifest",
+  "styles/base.css", "styles/effects.css", "styles/layout.css", "styles/special-mode.css", "styles/end-screen.css",
+  "styles/theme-light.css", "styles/themes.css", "styles/graphics.css", "styles/placement.css", "styles/responsive.css",
+  "src/main.js", "src/ui/dom.js", "src/ui/pwa.js", "src/ui/settings.js", "src/ui/icons.js",
+  "src/game/index.js", "src/game/rules.js", "src/game/ai.js", "src/game/weapons.js", "src/game/marks.js", "src/game/voice.js",
+  "src/render/board.js", "src/render/effects.js", "src/render/ships.js", "src/render/medal.js",
+  "src/audio/sounds.js", "src/data/nations.js", "src/firebase/client.js", "src/firebase/config.js",
+  "assets/icons/icon-192.png", "assets/icons/icon-512.png",
 ];
 
 self.addEventListener("install", (e) => {

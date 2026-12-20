@@ -1,0 +1,28 @@
+/* Mise en place de la flotte : grille directe et barre d'actions */
+/* ---------- Mise en place : grille directe + barre d'actions en bas ---------- */
+#placement { padding: 10px 12px; }
+.place-head { display: flex; align-items: center; gap: 8px; }
+.place-hint { flex: 1; margin: 0; font-size: .85rem; color: var(--muted); line-height: 1.3; }
+.nation-mini { width: auto; max-width: 42%; padding: 6px 8px; font-size: .9rem; }
+.fleet-picker.reserve { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.fleet-picker.reserve button { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 10px; font-size: .85rem; }
+.fleet-picker.reserve button.sel { outline: 2px solid var(--accent); }
+.pips { display: inline-flex; gap: 2px; }
+.pips i { width: 6px; height: 8px; border-radius: 1px; background: currentColor; opacity: .7; }
+.place-bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 35; display: flex; gap: 8px; justify-content: center;
+  padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); background: linear-gradient(#030d1800, #030d18f2 30%); }
+html.light .place-bar { background: linear-gradient(#e6ebf100, #e6ebf1f2 30%); }
+.place-bar[hidden] { display: none; }
+.pb { flex: 1; max-width: 160px; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 10px 6px; border-radius: 16px;
+  border: 1px solid #2f73a8; background: #0a2a48; color: var(--text); font: 700 .85rem var(--font); cursor: pointer; }
+.pb .ic { width: 26px; height: 26px; }
+.pb:active { transform: scale(.95); }
+.pb.main { flex: 1.4; background: linear-gradient(#3ddc84, #1fa25b); border-color: #8ff0b8; color: #04170c; font-family: "Russo One", var(--font); font-weight: 400; font-size: 1rem; box-shadow: 0 6px 18px #1fa25b55; }
+.pb.main:disabled { background: #3a4a58; border-color: #55667a; color: #9fb0c0; box-shadow: none; }
+#btn-remove { border-color: #ff8a73; color: #ff9a85; }
+html.light .pb { background: #fff; border-color: #b8c6d4; }
+html.light #btn-remove { color: #c0392b; }
+body.placing main { padding-bottom: 130px; }
+.ship-svg.picked { outline: 3px solid #ffd34d; outline-offset: 2px; border-radius: 8px; z-index: 6; animation: picked 1s ease-in-out infinite alternate; }
+@keyframes picked { to { outline-color: #ffd34d66; } }
+.phase-placing #btn-close-fleet, .phase-waiting #btn-close-fleet, .phase-placing #me-wrap .journal, .phase-waiting #me-wrap .journal { display: none; }

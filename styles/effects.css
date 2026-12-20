@@ -1,0 +1,36 @@
+/* Effets de tir : missile, explosion, gerbe d'eau, secousse */
+/* ---------- Effets : torpille, explosion, gerbe d'eau ---------- */
+.fx { position: absolute; inset: 0; pointer-events: none; overflow: visible; z-index: 5; }
+.torpedo { position: absolute; width: 10px; height: 26px; margin: -13px 0 0 -5px; border-radius: 5px 5px 3px 3px;
+  background: linear-gradient(#fff, #ffd34d 40%, #ff7a3d); box-shadow: 0 0 10px #ffd34d, 0 0 22px #ff7a3d; }
+.torpedo::after { content: ""; position: absolute; left: 2px; top: 24px; width: 6px; height: 40px; border-radius: 3px; background: linear-gradient(#ffd34daa, #ffffff00); }
+.boom { position: absolute; width: 0; height: 0; }
+.boom .flash { position: absolute; left: -40px; top: -40px; width: 80px; height: 80px; border-radius: 50%;
+  background: radial-gradient(circle, #fff 0%, #ffe08a 25%, #ff7a3d 50%, #ff3d3d00 72%); animation: flash .6s ease-out forwards; }
+.boom .ring { position: absolute; left: -10px; top: -10px; width: 20px; height: 20px; border-radius: 50%; border: 3px solid #ffb347; animation: ring .7s ease-out forwards; }
+.boom .p { position: absolute; width: 6px; height: 6px; margin: -3px; border-radius: 50%; background: #ffcf5a; box-shadow: 0 0 6px #ff7a3d; animation: spark .8s ease-out forwards; }
+.boom .smoke { position: absolute; left: -16px; top: -16px; width: 32px; height: 32px; border-radius: 50%; background: radial-gradient(circle, #555c 0%, #3330 70%); animation: smoke 1.4s ease-out .2s forwards; opacity: 0; }
+.boom.big .flash { left: -70px; top: -70px; width: 140px; height: 140px; }
+@keyframes flash { 0% { transform: scale(.2); opacity: 1; } 60% { opacity: .9; } 100% { transform: scale(1.3); opacity: 0; } }
+@keyframes ring { to { transform: scale(4); opacity: 0; border-width: 0; } }
+@keyframes spark { to { transform: translate(var(--dx), var(--dy)) scale(.2); opacity: 0; } }
+@keyframes smoke { 0% { opacity: .8; transform: scale(.5); } 100% { opacity: 0; transform: translateY(-30px) scale(2.2); } }
+.splash { position: absolute; width: 0; height: 0; }
+.splash .wave { position: absolute; left: -12px; top: -12px; width: 24px; height: 24px; border-radius: 50%; border: 2px solid #bfe3ff; animation: wave 1s ease-out forwards; }
+.splash .wave:nth-child(2) { animation-delay: .15s; opacity: 0; }
+.splash .wave:nth-child(3) { animation-delay: .3s; opacity: 0; }
+.splash .drop { position: absolute; width: 5px; height: 8px; margin: -4px -2px; border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%; background: #d8f0ff; animation: drop .7s cubic-bezier(.3,.6,.6,1) forwards; }
+.splash .column { position: absolute; left: -6px; bottom: 0; width: 12px; height: 0; border-radius: 6px 6px 2px 2px; background: linear-gradient(#ffffffdd, #8fd3ff55); animation: column .6s ease-out forwards; }
+@keyframes wave { 0% { opacity: 1; transform: scale(.3); } 100% { opacity: 0; transform: scale(2.6); } }
+@keyframes drop { 0% { transform: translate(0, 0); opacity: 1; } 50% { transform: translate(calc(var(--dx) * .6), calc(var(--dy) - 18px)); } 100% { transform: translate(var(--dx), calc(var(--dy) + 6px)); opacity: 0; } }
+@keyframes column { 0% { height: 0; opacity: 1; } 50% { height: 34px; opacity: 1; } 100% { height: 10px; opacity: 0; } }
+.shake { animation: shake .45s; }
+@keyframes shake { 20% { transform: translate(-4px, 2px); } 40% { transform: translate(4px, -2px); } 60% { transform: translate(-3px, -1px); } 80% { transform: translate(2px, 1px); } }
+
+.toast { position: fixed; left: 50%; bottom: calc(96px + env(safe-area-inset-bottom)); transform: translateX(-50%); background: #020a14ee; border: 1px solid #33e1ff55; color: #fff; padding: 10px 16px; border-radius: 14px; font-size: 1rem; z-index: 50; max-width: 90vw; text-align: center; box-shadow: 0 8px 30px #000a; }
+@media (min-width: 900px) {
+  .phase-playing .arena, .phase-finished .arena { max-width: 600px; margin: 0 auto; }
+}
+@media (prefers-reduced-motion: reduce) { .sweep, .status.myturn { animation: none; } }
+[hidden] { display: none !important; }
+.phase-waiting #enemy-wrap, .phase-placing #enemy-wrap { display: none; }

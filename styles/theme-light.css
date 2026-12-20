@@ -1,0 +1,143 @@
+/* Thème clair (html.light) et icônes SVG */
+/* =====================================================================
+   Thème clair gris-bleu (v3) + icônes SVG
+   ===================================================================== */
+html.light { --text: #14293e; --muted: #5a6e82; --line: #c3cfdb; --card: #fbfcfdf0; --accent: #1f8fd6; --ok: #179a59; --warn: #c78a00; }
+html.light body { background: linear-gradient(180deg, #e6ebf1 0%, #cfd9e3 100%) fixed; color: var(--text); }
+.ic { width: 1.15em; height: 1.15em; vertical-align: -0.2em; flex: none; }
+h2 .ic, h3 .ic { color: var(--accent); }
+html.light .topbar { background: #f4f7faee; border-bottom: 1px solid #c7d2dd; color: var(--text); }
+.topbar h1 .ic { color: var(--accent); }
+.icon-btn { color: var(--text); }
+.icon-btn .ic { width: 24px; height: 24px; }
+html.light .card { background: var(--card); border-color: #c7d3df; box-shadow: 0 6px 20px #2a3f5518; }
+html.light .btn { background: #ffffff; color: var(--text); border-color: #b8c6d4; box-shadow: 0 1px 2px #2a3f5520; }
+html.light .btn.primary { background: linear-gradient(#3aa6ea, #1f8fd6); border-color: #1f8fd6; color: #fff; box-shadow: 0 3px 10px #1f8fd644; }
+.btn.primary .ic { color: #fff; }
+html.light input, html.light .select { background: #fff; color: var(--text); border-color: #b8c6d4; }
+html.light .hud { background: #ffffff; border-color: #c7d3df; box-shadow: 0 6px 20px #2a3f5518; }
+html.light .hud-btn { background: #eef3f8; border-color: #c7d3df; color: var(--text); display: flex; align-items: center; justify-content: center; }
+.hud-btn .ic { width: 22px; height: 22px; }
+html.light .versus b { color: var(--warn); }
+html.light .status { background: #e8eef4; }
+html.light .status.myturn { background: #d6f7e5; color: #0f7a45; box-shadow: 0 0 0 1px #8fdcb3; animation: none; }
+html.light .popover { background: #fff; border-color: #c7d3df; box-shadow: 0 10px 30px #2a3f5533; color: var(--text); }
+html.light .toggle { color: var(--text); }
+html.light .fleet-picker button { background: #fff; color: var(--text); border-color: #c7d3df; }
+html.light .ticker { color: var(--muted); }
+html.light .journal { color: var(--muted); }
+.log li b { color: var(--text); }
+
+/* Zone ennemie : rouge clair */
+html.light #enemy-wrap { background: #fbeae6; border-color: #d77a63; box-shadow: 0 6px 20px #8a3b2b22; }
+html.light #enemy-wrap .board-head h3 { color: #b5432b; }
+html.light #enemy-wrap .board-head h3 .ic { color: #b5432b; }
+html.light #enemy-wrap .board .lbl { color: #8a3b2b; }
+#enemy-wrap .ticker { color: #8a3b2b; }
+.enemy .cell { background: #eab0a1; box-shadow: 0 0 0 1px #c4654f55 inset; }
+.enemy .cell:nth-child(odd) { background: #e3a493; }
+.enemy.can-fire .cell.free:hover { background: #f5cbbf; box-shadow: 0 0 0 2px #b5432b inset; }
+.enemy .cell.miss::after { width: 30%; height: 30%; background: #1e3a55; box-shadow: 0 0 0 2px #fff; }
+.enemy .cell.hit { background: radial-gradient(circle, #ffe08a 0%, #ff6a2a 50%, #c0301a 100%); box-shadow: 0 0 0 1px #c0301a inset; }
+.enemy .cell.sunk { background: radial-gradient(circle, #ff9a5c88 0%, #e3a49355 75%); }
+#enemy-wrap .sweep { opacity: .18; background: conic-gradient(from 0deg at 54.5% 54.5%, #b5432b00 0deg, #b5432b00 300deg, #b5432b88 355deg, #b5432b00 360deg); }
+
+/* Ma flotte : mer bleu-vert claire */
+html.light #me-wrap, html.light .phase-playing #me-wrap, html.light .phase-finished #me-wrap { background: #e2f3f2; border-color: #3aa89a; box-shadow: 0 6px 20px #11796d22; }
+html.light .phase-playing #me-wrap, html.light .phase-finished #me-wrap { box-shadow: 0 -10px 40px #14293e55; }
+html.light #me-wrap .board-head h3 { color: #11796d; }
+html.light #me-wrap .board-head h3 .ic { color: #11796d; }
+#me-wrap .board .lbl { color: #2d6f68; }
+.mine .cell { background: #9fd8db; box-shadow: 0 0 0 1px #3aa89a55 inset; }
+.mine .cell:nth-child(odd) { background: #93cfd3; }
+.mine .cell.ship:not(.onship) { background: #9fd8db; }
+.mine .cell.miss::after { width: 24%; height: 24%; background: #1e3a55; box-shadow: 0 0 0 2px #fff; opacity: .9; }
+.mine .cell.onship { background: transparent !important; }
+.fleet-status .ship-ico i { background: #7f93a8; }
+.backdrop { background: #14293e55; }
+
+/* Accueil */
+html.light .resume-btn { background: #fff; border-color: #c7d3df; color: var(--text); }
+html.light .resume-btn.hot { background: #e9faf0; border-color: #2fbf71; box-shadow: 0 0 0 1px #2fbf7155; }
+html.light .resume-btn .ico { font-size: 1.2rem; display: flex; align-items: center; gap: 4px; color: var(--accent); }
+html.light .resume-btn .go { color: var(--accent); }
+html.light .resume-btn .mini { background: #f3d2c9; box-shadow: 0 0 0 1px #d77a6388; }
+.big-btn { background: linear-gradient(#3aa6ea, #1f8fd6); border-color: #1f8fd6; color: #fff; box-shadow: 0 4px 14px #1f8fd644; }
+html.light .big-btn .ico .ic { width: 34px; height: 34px; }
+html.light .big-btn.locked-btn { background: #e3e9ef; color: var(--muted); border-color: #c7d3df; box-shadow: none; }
+html.light .big-btn.locked-btn b::after { content: ""; }
+html.light .special-toggle { background: #fff7de; border-color: #e8c867; color: var(--text); }
+html.light .special-toggle .ic { color: #c78a00; }
+html.light .locked { background: #fff4d6; border-color: #e8c867; color: #7a5a00; }
+html.light .account { border-color: #b8cde0; }
+html.light .more { color: var(--muted); }
+
+/* Menu */
+html.light .drawer { background: #f6f8fb; border-right-color: #c7d3df; color: var(--text); box-shadow: 10px 0 40px #14293e44; }
+html.light .drawer-sec { border-top-color: #dbe3eb; }
+html.light .drawer-sec h3 { color: var(--accent); }
+html.light .game-list li { border-top-color: #dbe3eb; }
+html.light .dot { background: #e5a100; box-shadow: none; }
+
+/* Boutons flottants et armes */
+.fab { color: #fff; display: flex; align-items: center; justify-content: center; }
+.fab .ic { width: 28px; height: 28px; }
+.fab-fleet { background: radial-gradient(circle at 35% 30%, #3fc1b2, #11796d); border-color: #bff7ec; box-shadow: 0 6px 18px #14293e55; }
+.fab-weapons { background: radial-gradient(circle at 35% 30%, #ffcf4d, #c78a00); border-color: #fff1c2; box-shadow: 0 6px 18px #14293e55; }
+.fab-ico { display: flex; }
+html.light .weapons-panel { background: #fff; border-color: #e8c867; color: var(--text); box-shadow: 0 12px 40px #14293e44; }
+html.light .weapons-panel h3 { color: #a87400; }
+html.light .weapon { background: #f4f7fa; color: var(--text); border-color: #c7d3df; }
+.weapon .w-ico { color: #a87400; display: flex; justify-content: center; }
+.weapon .w-ico .ic { width: 26px; height: 26px; }
+html.light .weapon .w-ship { color: #4b6a86; }
+html.light .weapon .w-uses { color: #a87400; }
+.hud-special { color: #c78a00; text-shadow: none; display: inline-flex; }
+
+/* Fin de partie (reste sombre pour l'effet) */
+.end-card { color: #fff; }
+.end-card .muted { color: #c9d7e6; }
+.end-emoji .ic { width: 76px; height: 76px; color: #ffd34d; stroke-width: 1.5; }
+.lose .end-emoji .ic { color: #8fd3ff; }
+.end-actions .btn:not(.primary) { background: #ffffff22; color: #fff; border-color: #ffffff55; }
+.toast { color: #fff; }
+
+/* Rechargement des armes spéciales */
+.w-cd { margin: 0 0 6px; padding: 6px 10px; border-radius: 10px; background: #fff4d6; color: #7a5200; font-weight: 600; font-size: .85rem; }
+#fab-weapons.cooling { filter: saturate(.25); opacity: .85; }
+#weapons-badge.cd { background: #f2b33d; color: #3b2a00; min-width: 2.2em; }
+
+/* Visée des armes spéciales : zone en aperçu + barre Tirer / Annuler */
+.board[data-armed]:not([data-armed=""]) { touch-action: none; -webkit-user-select: none; user-select: none; }
+.board .cell.aim { box-shadow: inset 0 0 0 2px #ffb300; background-color: #ffe08a !important; }
+.board .cell.aim.miss, .board .cell.aim.hit { background-color: inherit !important; }
+.board .cell.aim-center { box-shadow: inset 0 0 0 3px #e65100; background-color: #ffc94d !important; }
+.board .cell.aim-center::before { content: ""; position: absolute; inset: 22%; border: 2px solid #e65100; border-radius: 50%; }
+.board .cell { position: relative; }
+.aim-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; margin-top: 8px; padding: 8px 10px; border-radius: 14px; background: #fff8e6; border: 1px solid #f2c96b; box-shadow: 0 4px 14px #7a520022; }
+.aim-label { font-weight: 700; font-size: .92rem; color: #5a3d00; }
+.aim-actions { display: flex; gap: 6px; margin-left: auto; }
+.aim-actions .btn.small { margin-top: 0; }
+#aim-fire { min-width: 84px; }
+
+/* Armes de l'ennemi */
+.fab-enemy { left: max(24px, calc(50vw - 354px)); bottom: calc(92px + env(safe-area-inset-bottom)); width: 50px; height: 50px; background: radial-gradient(circle at 35% 30%, #ff8a73, #c0392b); border-color: #ffd2c8; box-shadow: 0 6px 18px #14293e55; }
+.fab-enemy .ic { width: 24px; height: 24px; }
+.enemy-panel { bottom: calc(150px + env(safe-area-inset-bottom)); border-color: #e8a090; }
+.enemy-panel h3 { color: #c0392b; }
+.enemy-panel .weapon { cursor: default; }
+.enemy-panel .weapon.e-cd { opacity: .75; filter: none; }
+.enemy-panel .weapon.e-cd .w-uses { color: #b27600; }
+.enemy-panel .weapon.e-ok .w-uses { color: #c0392b; }
+.enemy-panel .weapon.sel { border-color: #c0392b; box-shadow: 0 0 0 2px #c0392b inset; opacity: 1; }
+.e-sum { font-weight: 700; color: #7a2a1d; margin: 0 2px 8px !important; }
+.fleet-status.tappable .ship-ico { cursor: pointer; padding: 5px 4px; background: #ffffff88; border: 1px solid #e3b1a5; }
+.fleet-status.tappable .ship-ico:active { transform: scale(.94); }
+.enemy-panel .w-txt small:not(.w-ship) { display: none; }
+.enemy-panel .weapon { padding: 6px 10px; }
+.enemy-panel { max-height: calc(100vh - 220px); overflow-y: auto; }
+
+/* Placement : appui long puis glisser */
+.phase-placing #board-me, .phase-waiting #board-me { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+#board-me.dragging .cell.preview { background: #2ecc71cc !important; box-shadow: inset 0 0 0 2px #1e8449; }
+#board-me.dragging .cell.preview.bad { background: #ff4d3dcc !important; box-shadow: inset 0 0 0 2px #a93226; }

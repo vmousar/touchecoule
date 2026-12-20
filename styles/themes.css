@@ -1,0 +1,63 @@
+/* Thème sombre par défaut et réglages propres à chaque thème, fonctionnalités récentes (visée, armes ennemies, pseudo, notifications) */
+/* =====================================================================
+   Deux thèmes : sombre (défaut) et clair (html.light). Cases de grille claires dans les deux.
+   ===================================================================== */
+.hud-btn { display: flex; align-items: center; justify-content: center; }
+html:not(.light) #enemy-wrap { background: linear-gradient(180deg, #3a1410e6, #24100ee6); border-color: #d77a63; box-shadow: 0 8px 30px #0008, 0 0 0 1px #ff6a4a33 inset; }
+html:not(.light) #enemy-wrap .board-head h3, html:not(.light) #enemy-wrap .board-head h3 .ic { color: #ff9a7f; }
+html:not(.light) #enemy-wrap .board .lbl { color: #ffb8a6; }
+html:not(.light) #enemy-wrap .ticker { color: #ffcbbd; }
+html:not(.light) #me-wrap, html:not(.light) .phase-playing #me-wrap, html:not(.light) .phase-finished #me-wrap { background: linear-gradient(180deg, #0b3a3ae6, #082626e6); border-color: #3aa89a; box-shadow: 0 8px 30px #0008; }
+html:not(.light) .phase-playing #me-wrap, html:not(.light) .phase-finished #me-wrap { box-shadow: 0 -10px 40px #000c; }
+html:not(.light) #me-wrap .board-head h3, html:not(.light) #me-wrap .board-head h3 .ic { color: #6ff5d8; }
+html:not(.light) #me-wrap .board .lbl { color: #a6ebe1; }
+html:not(.light) .e-sum { color: #ffb8a6; }
+html:not(.light) .enemy-panel h3 { color: #ff9a7f; }
+html:not(.light) .weapon .w-ico { color: var(--warn); }
+html:not(.light) .fleet-status.tappable .ship-ico { background: #ffffff14; border-color: #ff9a7f55; }
+html:not(.light) .fleet-status .ship-ico i { background: #9fb3c8; }
+html:not(.light) .fleet-status .ship-ico.sunk i { background: #ff4d3d; }
+html:not(.light) .w-cd { background: #3a2a00; color: #ffd36b; }
+html:not(.light) .aim-bar { background: #2a2208f2; border-color: #c99a2e; }
+html:not(.light) .aim-label { color: #ffe08a; }
+html:not(.light) .status.myturn { background: #0f3d28; color: #3dfc9a; box-shadow: 0 0 0 1px #3dfc9a66; }
+.drawer-sec > .toggle { display: flex; justify-content: flex-start; align-items: center; gap: 10px; margin: 0 0 10px; width: auto; }
+
+/* Connexion pseudo + code de partie */
+.login-choices { display: flex; gap: 8px; flex-wrap: wrap; }
+.pseudo-form { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.pseudo-form input { flex: 1; min-width: 140px; }
+.pseudo-form p { flex-basis: 100%; margin: 0; font-size: .8rem; }
+.invite-code b, .wait-code b { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 1.9rem; letter-spacing: .25em; color: var(--accent); user-select: all; -webkit-user-select: all; }
+.wait-code { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 10px 12px; margin-bottom: 10px; border-radius: 12px; border: 1px dashed var(--accent); }
+.wait-code span { flex-basis: 100%; font-size: .85rem; color: var(--muted); }
+.wait-code .btn.small { margin: 0 0 0 auto; }
+
+/* Coordonnées en italique */
+.board .lbl { font-style: italic; font-weight: 700; }
+
+/* Pastilles « à toi de jouer » et abandon */
+.icon-btn { position: relative; }
+.nav-badge { position: absolute; top: -3px; right: -6px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; background: #ff4d3d; color: #fff; font-size: .7rem; font-weight: 800; display: flex; align-items: center; justify-content: center; box-shadow: 0 0 0 2px var(--bg, #030d18); animation: navpulse 1.6s infinite; }
+.nav-badge[hidden] { display: none; }
+@keyframes navpulse { 50% { transform: scale(1.15); } }
+.game-list li.hot { background: #ff4d3d1f; border-radius: 10px; padding-left: 8px; box-shadow: inset 3px 0 0 #ff4d3d; }
+.btn.danger { width: 100%; margin-top: 10px; background: transparent; color: #ff6b5a; border-color: #ff6b5a88; }
+.btn.danger.armed, .link-btn.armed { background: #c0392b; color: #fff; border-color: #c0392b; }
+html.light .btn.danger { color: #c0392b; border-color: #c0392b88; }
+.toast.tap { cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+
+/* Drapeau blanc (abandon) */
+.hud-btn.flag { display: flex; align-items: center; justify-content: center; margin-left: auto; }
+.hud-btn.flag[hidden] { display: none; }
+.hud-btn.flag.armed { background: #c0392b; border-color: #ff8a73; animation: navpulse .8s infinite; }
+html.light .hud-btn.flag .ic path[fill] { fill: #fff; }
+
+/* Trajet des torpilles ligne / colonne, gardé affiché comme le sonar */
+.torp-zone { position: relative; z-index: 3; border: 2px dashed #ffd27a; border-radius: 8px; background: #ffd27a26; display: flex; align-items: center; pointer-events: none; }
+.torp-zone.h { justify-content: flex-start; padding-left: 2px; }
+.torp-zone.v { justify-content: center; align-items: flex-start; padding-top: 2px; }
+.torp-zone.hit { border-color: #ff8a5c; background: #ff6a2a1f; }
+.torp-zone span { font-size: .75rem; font-weight: 800; color: #7a4a00; background: #fff3d6dd; border-radius: 6px; padding: 0 4px; line-height: 1.3; }
+.board .cell.swept { box-shadow: inset 0 0 0 2px #ffb300, 0 0 8px #ffb30088 !important; z-index: 2; }
+.board .cell.swept.miss { background-color: #ffe7a8 !important; }

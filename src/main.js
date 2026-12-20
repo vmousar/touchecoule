@@ -1,69 +1,36 @@
-import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
+// Contrôleur de l'application : connexion, accueil, parties à deux (Firestore), partie contre l'IA,
+// mise en place de la flotte, armes spéciales. Il relie la logique (game/), le rendu (render/),
+// le son (audio/) et les données (firebase/).
 import {
-  getAuth, GoogleAuthProvider, signInAnonymously, updateProfile, signInWithPopup, signInWithRedirect, getRedirectResult, onAuthStateChanged, signOut,
-} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
-import {
-  getFirestore, doc, collection, addDoc, setDoc, getDoc, getDocs, onSnapshot, query, where, orderBy,
+  auth, db, provider, firebaseReady,
+  signInAnonymously, updateProfile, signInWithPopup, signInWithRedirect, getRedirectResult, onAuthStateChanged, signOut,
+  doc, collection, addDoc, setDoc, getDoc, getDocs, onSnapshot, query, where, orderBy,
   runTransaction, serverTimestamp, deleteDoc, updateDoc, writeBatch,
-} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
-import { firebaseConfig } from "./firebase-config.js?v=40";
-import * as G from "./game.js?v=40";
-import { sounds, isMuted, setMuted, getVolume, setVolume, unlock } from "./sounds.js?v=40";
-import { NATIONS, nation, shipInfo } from "./nations.js?v=40";
-import { shipSVG } from "./ships.js?v=40";
-import { icon, hydrateIcons } from "./icons.js?v=40";
+} from "./firebase/client.js?v=40";
+import * as G from "./game/index.js?v=40";
+import { sounds, unlock } from "./audio/sounds.js?v=40";
+import { NATIONS, nation, shipInfo } from "./data/nations.js?v=40";
+import { shipSVG } from "./render/ships.js?v=40";
+import { icon, hydrateIcons } from "./ui/icons.js?v=40";
+import { $, show, toast } from "./ui/dom.js?v=40";
+import "./ui/pwa.js?v=40";
+import "./ui/settings.js?v=40";
+import { grid, drawShips, drawSonar, miniGrid, sinkingAt, SINK_MS } from "./render/board.js?v=40";
+import { shotPopup, impact, torpedo, lineTorpedo, sonarPing, reduceMotion } from "./render/effects.js?v=40";
+import { MEDAL } from "./render/medal.js?v=40";
 hydrateIcons();
 // Bannière d'accueil : deux navires qui traversent la mer
 document.querySelectorAll(".hero-ship").forEach((el, i) => { el.innerHTML = shipSVG(i ? "frigate" : "carrier", i ? 3 : 5, false, i ? "#8a97a6" : "#6f7f90"); });
 
-const $ = (id) => document.getElementById(id);
-const show = (screen) => document.querySelectorAll(".screen").forEach((s) => (s.hidden = s.id !== screen));
 
 // ---------- Service worker + installation ----------
 // Les erreurs inattendues s'affichent au lieu de « rien ne se passe »
 addEventListener("error", (e) => toast("Oups : " + (e.message || "erreur"), 5000));
 addEventListener("unhandledrejection", (e) => toast("Oups : " + (e.reason?.code || e.reason?.message || "erreur"), 5000));
 
-if ("serviceWorker" in navigator) {
-  navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then((r) => r.update()).catch(() => {});
-  // Quand une nouvelle version de l'app est installée, on recharge une fois pour l'utiliser
-  let reloaded = false;
-  const hadController = !!navigator.serviceWorker.controller;
-  navigator.serviceWorker.addEventListener("controllerchange", () => {
-    if (hadController && !reloaded) { reloaded = true; location.reload(); }
-  });
-}
-let installPrompt = null;
-addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); installPrompt = e; $("btn-install").hidden = false; });
-$("btn-install").onclick = async () => { if (!installPrompt) return; installPrompt.prompt(); installPrompt = null; $("btn-install").hidden = true; };
-
 // ---------- Son ----------
-// Réglages du son (dans ☰ et ⚙️) : activer/couper et volume
-function refreshSound() {
-  document.querySelectorAll(".chk-sound").forEach((c) => (c.checked = !isMuted()));
-  document.querySelectorAll(".vol").forEach((v) => { v.value = getVolume(); v.disabled = isMuted(); });
-}
-document.querySelectorAll(".chk-sound").forEach((c) => (c.onchange = () => { setMuted(!c.checked); refreshSound(); if (c.checked) { unlock(); sounds.place(); } }));
-document.querySelectorAll(".vol").forEach((v) => (v.oninput = () => { setVolume(Number(v.value)); refreshSound(); }));
-document.querySelectorAll(".vol").forEach((v) => (v.onchange = () => { unlock(); sounds.hit(); }));
-refreshSound();
-document.addEventListener("pointerdown", unlock, { once: true });
-
-let toastTimer;
-function toast(msg, ms = 2500, onTap = null) {
-  const t = $("toast"); t.textContent = msg; t.hidden = false;
-  t.onclick = onTap ? () => { t.hidden = true; onTap(); } : null;
-  t.classList.toggle("tap", !!onTap);
-  clearTimeout(toastTimer); toastTimer = setTimeout(() => (t.hidden = true), ms);
-}
-
 // ---------- Firebase ----------
-if (firebaseConfig.apiKey.startsWith("A_REMPLACER")) { show("screen-setup"); throw new Error("firebase-config.js à remplir"); }
-const fb = initializeApp(firebaseConfig);
-const auth = getAuth(fb);
-const db = getFirestore(fb);
-const provider = new GoogleAuthProvider();
-provider.setCustomParameters({ prompt: "select_account" });
+if (!firebaseReady) { show("screen-setup"); throw new Error("src/firebase/config.js à remplir"); }
 
 getRedirectResult(auth).catch((e) => toast("Connexion impossible : " + e.code));
 // Sur GitHub Pages, la fenêtre pop-up est la méthode la plus fiable ; la redirection sert de secours.
@@ -240,7 +207,7 @@ function notifyTurns() {
 /** Notification du système quand l'appli est en arrière-plan (si autorisée). */
 async function systemNotify(body, id) {
   if (!document.hidden || !("Notification" in window) || Notification.permission !== "granted" || localStorage.getItem("tc-notif") === "0") return;
-  try { const reg = await navigator.serviceWorker?.ready; await reg?.showNotification("Touché Coulé", { body, tag: "tour-" + id, data: { url: `${location.pathname}?partie=${id}` }, icon: "icons/icon-192.png" }); } catch {}
+  try { const reg = await navigator.serviceWorker?.ready; await reg?.showNotification("Touché Coulé", { body, tag: "tour-" + id, data: { url: `${location.pathname}?partie=${id}` }, icon: "assets/icons/icon-192.png" }); } catch {}
 }
 
 // ---------- Abandon ----------
@@ -286,23 +253,6 @@ $("btn-abandon").onclick = (e) => { e.stopPropagation(); confirmAbandon($("btn-a
 function goHome() {
   leaveGame(); history.pushState({}, "", location.pathname); show("screen-lobby"); renderGameList();
 }
-// Miniature d'une partie : mes tirs sur la grille adverse (eau, touché, coulé)
-function miniGrid(myShots) {
-  const c = 8, g = 1, size = 10 * c + 9 * g;
-  const color = { miss: "#1e3a55", hit: "#ff6a2a", sunk: "#c0301a" };
-  const marks = cellMarks(myShots.filter((s) => s.result != null));
-  const map = new Map([...marks].map(([k, s]) => [k, s.result]));
-  const sunk = new Set(myShots.filter((s) => s.sunk).flatMap((s) => G.decodeFleet([s.sunk])[0].cells.map(([x, y]) => G.key(x, y))));
-  let r = "";
-  for (let y = 0; y < 10; y++) for (let x = 0; x < 10; x++) {
-    const k = G.key(x, y), res = sunk.has(k) ? "sunk" : map.get(k);
-    const fill = res ? color[res] : (x + y) % 2 ? "#e3a493" : "#eab0a1";
-    r += res === "miss"
-      ? `<rect x="${x * (c + g)}" y="${y * (c + g)}" width="${c}" height="${c}" fill="#eab0a1"/><circle cx="${x * (c + g) + c / 2}" cy="${y * (c + g) + c / 2}" r="2" fill="${fill}"/>`
-      : `<rect x="${x * (c + g)}" y="${y * (c + g)}" width="${c}" height="${c}" rx="1" fill="${fill}"/>`;
-  }
-  return `<svg class="mini" viewBox="0 0 ${size} ${size}" aria-hidden="true">${r}</svg>`;
-}
 // Tirs des parties à deux (chargés à la demande pour les miniatures)
 const miniCache = new Map();
 async function onlineShots(g) {
@@ -344,7 +294,6 @@ function renderResume(saved) {
   }
   $("resume-card").hidden = !items.length;
 }
-
 function renderGameList() {
   const ul = $("game-list"); ul.innerHTML = "";
   const saved = loadSolo();
@@ -603,16 +552,6 @@ function onShots(snap) {
 
 const RESULT_TEXT = { miss: "à l'eau", hit: "touché !", sunk: "touché, coulé !" };
 /** Cases marquées par une liste de tirs : la torpille ligne révèle l'eau qu'elle a traversée, le sonar ne marque rien. */
-function cellMarks(list) {
-  const m = new Map();
-  for (const s of list) {
-    if (s.kind === "sonar") continue;
-    if (s.kind === "line" && s.result != null) for (let i = 0; i < s.x; i++) { const k = G.key(i, s.y); if (!m.has(k)) m.set(k, { ...s, x: i, result: "miss", trail: true }); }
-    if (s.kind === "col" && s.result != null) for (let i = 0; i < s.y; i++) { const k = G.key(s.x, i); if (!m.has(k)) m.set(k, { ...s, y: i, result: "miss", trail: true }); }
-    m.set(G.key(s.x, s.y), s);
-  }
-  return m;
-}
 function shipName(id, owner) { return id ? shipInfo(nationOf(owner), id).label : "navire"; }
 
 function announce(s) {
@@ -658,127 +597,8 @@ function addLog(s) {
   $("log").prepend(li);
 }
 
-// Bulle de résultat sur la grille, dans la moitié opposée à la case visée pour ne jamais la cacher
-const popTimers = {};
-function shotPopup(which, s, text) {
-  const stage = $("fx-" + which).parentElement;
-  let el = stage.querySelector(".shot-pop");
-  if (!el) { el = document.createElement("div"); el.className = "shot-pop"; stage.append(el); }
-  const icon = { miss: "💧", hit: "💥", sunk: "🔥", sonar: "🔍" }[s.result];
-  el.className = `shot-pop ${s.result} ${s.y < 5 ? "low" : "high"}`;
-  el.textContent = `${icon} ${text}`;
-  void el.offsetWidth; el.classList.add("show");
-  clearTimeout(popTimers[which]);
-  popTimers[which] = setTimeout(() => el.classList.remove("show"), s.result === "sunk" ? 2600 : 1600);
-}
-
-// ---------- Effets visuels ----------
-const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
-function cellCenter(which, x, y) {
-  const board = $("board-" + which), fx = $("fx-" + which);
-  const c = board.querySelector(`.cell[data-x="${x}"][data-y="${y}"]`);
-  if (!c) return null;
-  const a = c.getBoundingClientRect(), b = fx.getBoundingClientRect();
-  return { x: a.left - b.left + a.width / 2, y: a.top - b.top + a.height / 2, w: b.width, h: b.height, size: a.width };
-}
-function spawn(which, cls, px, py, html = "") {
-  const el = document.createElement("div");
-  el.className = cls; el.style.left = px + "px"; el.style.top = py + "px"; el.innerHTML = html;
-  $("fx-" + which).append(el);
-  return el;
-}
-/** Torpille qui file vers la case visée (depuis le bas pour mes tirs, depuis le haut pour ceux de l'adversaire). */
-function torpedo(which, x, y) {
-  const t = cellCenter(which, x, y);
-  if (!t || reduceMotion) return;
-  const fromBottom = which === "enemy";
-  const sx = t.w / 2, sy = fromBottom ? t.h + 30 : -30;
-  const angle = Math.atan2(t.y - sy, t.x - sx) * 180 / Math.PI + 90;
-  const el = spawn(which, "torpedo missile", 0, 0, '<i class="flame"></i>');
-  const anim = el.animate([
-    { transform: `translate(${sx}px, ${sy}px) rotate(${angle}deg) scale(.7)`, opacity: .4 },
-    { transform: `translate(${t.x}px, ${t.y}px) rotate(${angle}deg) scale(1)`, opacity: 1 },
-  ], { duration: 600, easing: "cubic-bezier(.5,0,.9,.6)" });
-  // traînée de fumée : une bouffée toutes les ~30 ms là où se trouve le missile
-  const trail = setInterval(() => {
-    const m = new DOMMatrix(getComputedStyle(el).transform);
-    const puff = spawn(which, "puff", m.e, m.f);
-    puff.style.setProperty("--r", `${Math.random() * 360}deg`);
-    setTimeout(() => puff.remove(), 900);
-  }, 30);
-  anim.onfinish = () => { clearInterval(trail); el.remove(); };
-}
-function chunks(n, dist) {
-  let h = "";
-  for (let i = 0; i < n; i++) { const a = -Math.PI * Math.random(), d = dist * (.5 + Math.random() * .7); h += `<span class="chunk" style="--dx:${Math.cos(a) * d}px;--dy:${Math.sin(a) * d}px"></span>`; }
-  return h;
-}
-function particles(n, dist) {
-  let h = "";
-  for (let i = 0; i < n; i++) {
-    const a = (Math.PI * 2 * i) / n + Math.random() * .5, d = dist * (.5 + Math.random() * .6);
-    h += `<span class="p" style="--dx:${Math.cos(a) * d}px;--dy:${Math.sin(a) * d}px"></span>`;
-  }
-  return h;
-}
-function impact(which, x, y, result) {
-  const t = cellCenter(which, x, y);
-  if (!t || reduceMotion) return;
-  if (result === "miss") {
-    let drops = "";
-    for (let i = 0; i < 9; i++) { const a = Math.PI + (Math.PI * i) / 8, d = t.size * (.8 + Math.random() * .7); drops += `<span class="drop" style="--dx:${Math.cos(a) * d}px;--dy:${Math.sin(a) * d * .6}px"></span>`; }
-    const el = spawn(which, "splash", t.x, t.y, `<span class="mist"></span><span class="wave"></span><span class="wave"></span><span class="wave"></span><span class="column"></span>${drops}`);
-    setTimeout(() => el.remove(), 1400);
-  } else {
-    const big = result === "sunk";
-    const el = spawn(which, "boom" + (big ? " big" : ""), t.x, t.y,
-      `<span class="flash"></span><span class="core"></span><span class="shock"></span><span class="ring"></span><span class="plume"></span><span class="plume"></span><span class="plume"></span>${particles(big ? 18 : 10, t.size * (big ? 2.6 : 1.6))}${chunks(big ? 10 : 6, t.size * (big ? 2.2 : 1.4))}`);
-    setTimeout(() => el.remove(), 2600);
-    // Secousse sur la grille et les navires seulement : le calque et la bulle restent immobiles
-    for (const el of [$("board-" + which), $("ships-" + which)]) { el.classList.remove("shake"); void el.offsetWidth; el.classList.add("shake"); }
-    // léger zoom vers l'explosion
-    for (const el of [$("board-" + which), $("ships-" + which), $("fx-" + which)]) {
-      el.animate([{ transform: "scale(1)" }, { transform: `scale(${big ? 1.07 : 1.035})`, offset: .25 }, { transform: "scale(1)" }],
-        { duration: big ? 900 : 550, easing: "ease-out", composite: "add" }).ready.catch(() => {});
-      el.style.transformOrigin = `${t.x}px ${t.y}px`;
-    }
-    if (big && navigator.vibrate) navigator.vibrate([60, 40, 120]);
-    else if (navigator.vibrate) navigator.vibrate(40);
-  }
-}
-
-/** Torpille ligne : file de la colonne A jusqu'au bord, le long de la ligne choisie. */
-function lineTorpedo(which, n, col = false) {
-  const a = col ? cellCenter(which, n, 0) : cellCenter(which, 0, n), b = col ? cellCenter(which, n, 9) : cellCenter(which, 9, n);
-  if (!a || reduceMotion) return;
-  const el = spawn(which, "torpedo line", 0, 0);
-  const rot = col ? 180 : 90;
-  el.animate([
-    { transform: `translate(${a.x - (col ? 0 : a.size)}px, ${a.y - (col ? a.size : 0)}px) rotate(${rot}deg)`, opacity: .3 },
-    { transform: `translate(${b.x}px, ${b.y}px) rotate(${rot}deg)`, opacity: 1 },
-  ], { duration: 850, easing: "linear" }).onfinish = () => el.remove();
-}
-/** Onde sonar sur la zone 3×3. */
-function sonarPing(which, x, y) {
-  const t = cellCenter(which, x, y);
-  if (!t || reduceMotion) return;
-  const el = spawn(which, "sonar-ping", t.x, t.y, "<span></span><span></span><span></span>");
-  el.style.setProperty("--r", `${t.size * 3.4}px`);
-  setTimeout(() => el.remove(), 1800);
-}
-
 // ---------- Écran de fin ----------
 let endTimer = null;
-// Médaille de victoire (SVG)
-const MEDAL = `<svg class="medal" viewBox="0 0 120 150" aria-hidden="true">
-  <path d="M38 0h18l14 52H52z" fill="#1f6fd1"/><path d="M64 0h18L68 52H50z" fill="#e0322f"/>
-  <path d="M47 0h9l14 52h-9z" fill="#fff" opacity=".9"/>
-  <circle cx="60" cy="96" r="44" fill="url(#mg)" stroke="#b07a10" stroke-width="4"/>
-  <circle cx="60" cy="96" r="33" fill="none" stroke="#fff3c4" stroke-width="2" stroke-dasharray="4 5" opacity=".8"/>
-  <path d="M60 72l7.6 15.4 17 2.5-12.3 12 2.9 16.9L60 110.8l-15.2 8 2.9-16.9-12.3-12 17-2.5z" fill="#fff8dc" stroke="#b07a10" stroke-width="2"/>
-  <ellipse cx="44" cy="74" rx="14" ry="6" fill="#fff" opacity=".35" transform="rotate(-30 44 74)"/>
-  <defs><radialGradient id="mg" cx=".4" cy=".35"><stop offset="0" stop-color="#fff2a8"/><stop offset=".55" stop-color="#f5c13a"/><stop offset="1" stop-color="#c98a12"/></radialGradient></defs>
-</svg>`;
 function showEnd(g) {
   if (!game || game.status !== "finished") return;
   const win = g.winner === me.uid, opp = opponent();
@@ -790,7 +610,7 @@ function showEnd(g) {
     : win
     ? `Tu as coulé toute la flotte ${nation(nationOf(opp)).flag} de ${firstName(g.names?.[opp])}.`
     : `${firstName(g.names?.[opp])} a envoyé ta flotte ${nation(nationOf(me.uid)).flag} par le fond.`;
-  const mineShots = [...cellMarks(shots.filter((s) => s.by === me.uid)).values()].filter((s) => !s.trail);
+  const mineShots = [...G.cellMarks(shots.filter((s) => s.by === me.uid)).values()].filter((s) => !s.trail);
   const hits = mineShots.filter((s) => s.result !== "miss").length;
   const lost = sunkOf(me.uid).size;
   const sunkThem = sunkOf(opp).size;
@@ -833,14 +653,6 @@ $("end-replay").onclick = () => {
 // ---------- Calque « Ma flotte » ----------
 // Pendant le tour adverse, ma flotte s'affiche toute seule ; elle se referme quand c'est à moi.
 let layerTimer = null, autoLayerOpen = false;
-// Thème : sombre par défaut, clair au choix (mémorisé)
-function applyTheme(light) {
-  document.documentElement.classList.toggle("light", light);
-  document.querySelector('meta[name="theme-color"]').content = light ? "#e6ebf1" : "#030d18";
-  document.querySelectorAll(".chk-light").forEach((c) => (c.checked = light));
-}
-applyTheme(localStorage.getItem("tc-theme") === "light");
-document.querySelectorAll(".chk-light").forEach((c) => (c.onchange = (e) => { localStorage.setItem("tc-theme", e.target.checked ? "light" : "dark"); applyTheme(e.target.checked); }));
 const autoFleetOn = () => $("chk-autofleet").checked;
 $("chk-autofleet").checked = localStorage.getItem("tc-autofleet") !== "0";
 $("chk-autofleet").onchange = (e) => localStorage.setItem("tc-autofleet", e.target.checked ? "1" : "0");
@@ -922,7 +734,7 @@ function resolveIncoming(gameId, myFleet, shots, resolving) {
   for (const [gid, list] of groups) {
     if (resolving.has(gid)) continue;
     resolving.add(gid);
-    const prior = new Set([...cellMarks(incoming.filter((o) => o.result != null)).keys()]);
+    const prior = new Set([...G.cellMarks(incoming.filter((o) => o.result != null)).keys()]);
     const r = G.resolveGroup(myFleet, prior, list);
     const gRef = doc(db, "games", gameId);
     runTransaction(db, async (tx) => {
@@ -950,7 +762,7 @@ const canFire = () => game?.status === "playing" && game.turn === me.uid && !myP
 
 async function fire(x, y) {
   if (!canFire()) { if (game?.status === "playing") toast("Ce n'est pas ton tour"); return; }
-  const done = cellMarks(shots.filter((s) => s.by === me.uid));
+  const done = G.cellMarks(shots.filter((s) => s.by === me.uid));
   let group, wid = armed;
   if (armed === "salvo") {
     group = G.salvoCells(x, y).filter(([a, b]) => !done.has(G.key(a, b))).map(([a, b]) => ({ kind: "shot", x: a, y: b }));
@@ -1033,7 +845,7 @@ function renderAim() {
     $("aim-label").textContent = `${w.icon} ${w.name} : touche ou glisse sur la grille pour viser`;
     $("aim-fire").disabled = true; return;
   }
-  const done = cellMarks(shots.filter((s) => s.by === me.uid));
+  const done = G.cellMarks(shots.filter((s) => s.by === me.uid));
   const cells = aimCells(armed, aim.x, aim.y);
   for (const [a, b] of cells) el.querySelector(`.cell[data-x="${a}"][data-y="${b}"]`)?.classList.add("aim");
   if (armed !== "line") el.querySelector(`.cell[data-x="${aim.x}"][data-y="${aim.y}"]`)?.classList.add("aim-center");
@@ -1278,7 +1090,7 @@ function soloUpdate(patch) {
 function cpuPlay() {
   if (!solo || game?.status !== "playing" || game.turn !== "cpu") return;
   const mine = shots.filter((s) => s.by === "cpu");
-  const marks = cellMarks(mine);
+  const marks = G.cellMarks(mine);
   const known = [...marks.values()].map((s) => ({ x: s.x, y: s.y, result: s.result, sunkCells: s.sunk ? G.decodeFleet([s.sunk])[0].cells : null }));
   const hitKeys = new Set(marks.keys());
   const remaining = myFleet.filter((f) => !f.cells.every(([x, y]) => hitKeys.has(G.key(x, y)))).map((f) => f.cells.length);
@@ -1311,7 +1123,7 @@ function soloAction(by, group) {
   const fleet = by === "cpu" ? myFleet : oppFleet;
   const gid = Math.random().toString(36).slice(2, 10);
   const pend = group.map((g, i) => ({ id: `s${shots.length + i}-${gid}`, by, target, kind: g.kind, x: g.x, y: g.y, group: gid, result: null, sunk: null }));
-  const prior = new Set([...cellMarks(shots.filter((s) => s.by === by)).keys()]);
+  const prior = new Set([...G.cellMarks(shots.filter((s) => s.by === by)).keys()]);
   shots = [...shots, ...pend];
   renderAll();
   setTimeout(() => {
@@ -1456,24 +1268,10 @@ function renderAll() {
   renderEnemy();
 }
 
-function grid(el, cellFn) {
-  el.innerHTML = "";
-  el.append(Object.assign(document.createElement("div"), { className: "lbl" }));
-  for (let x = 0; x < G.SIZE; x++) el.append(Object.assign(document.createElement("div"), { className: "lbl", textContent: G.LETTERS[x] }));
-  for (let y = 0; y < G.SIZE; y++) {
-    el.append(Object.assign(document.createElement("div"), { className: "lbl", textContent: y + 1 }));
-    for (let x = 0; x < G.SIZE; x++) {
-      const c = document.createElement("div");
-      c.className = "cell"; c.dataset.x = x; c.dataset.y = y;
-      cellFn(c, x, y); el.append(c);
-    }
-  }
-}
-
 function renderMine(isPlacing) {
   const fleet = isPlacing ? placing : myFleet || [];
   const shipSet = new Set(fleet.flatMap((s) => s.cells.map(([x, y]) => G.key(x, y))));
-  const incoming = cellMarks(shots.filter((s) => s.target === me.uid));
+  const incoming = G.cellMarks(shots.filter((s) => s.target === me.uid));
   const last = shots.filter((s) => s.target === me.uid && s.kind !== "sonar").at(-1);
   const el = $("board-me");
   grid(el, (c, x, y) => {
@@ -1497,7 +1295,7 @@ function renderMine(isPlacing) {
   $("fab-badge").classList.toggle("low", alive <= 2);
   const mySunk = new Set(shots.filter((s) => s.target === me.uid && s.sunk).map((s) => s.sunk.id));
   fleetStatus($("my-fleet"), mySunk, me.uid);
-  drawShips("ships-me", fleet.map((ship) => ({ ship, nationId: nationOf(me.uid), cls: mySunk.has(ship.id) ? "sunk" : "" })), me.uid);
+  drawShips("ships-me", fleet.map((ship) => ({ ship, nationId: nationOf(me.uid), cls: mySunk.has(ship.id) ? "sunk" : "" })), me.uid, isPlacing ? selShip : null);
   drawSonar("ships-me", shots.filter((s) => s.target === me.uid));
 }
 
@@ -1565,39 +1363,9 @@ addEventListener("pointerup", () => endDrag(false));
 addEventListener("pointercancel", () => endDrag(true));
 $("board-me").addEventListener("contextmenu", (e) => { if (!$("placement").hidden) e.preventDefault(); });
 
-// Navires en train de couler : clé "cible:navire" → instant de départ de l'animation
-const sinkingAt = new Map();
-const SINK_MS = 2600;
-/** Dessine les navires (silhouettes SVG) par-dessus une grille. */
-function drawShips(layerId, list, owner) {
-  const el = $(layerId); el.innerHTML = "";
-  for (const { ship, nationId, cls } of list) {
-    const xs = ship.cells.map((c) => c[0]), ys = ship.cells.map((c) => c[1]);
-    const vertical = ship.cells.length > 1 && xs.every((v) => v === xs[0]);
-    const x0 = Math.min(...xs), y0 = Math.min(...ys), n = ship.cells.length;
-    const info = shipInfo(nationId, ship.id);
-    const d = document.createElement("div");
-    d.className = "ship-svg " + (cls || "") + (layerId === "ships-me" && !$("placement").hidden && ship.id === selShip ? " picked" : "");
-    d.title = info.label;
-    d.style.gridColumn = `${x0 + 2} / span ${vertical ? 1 : n}`;
-    d.style.gridRow = `${y0 + 2} / span ${vertical ? n : 1}`;
-    d.innerHTML = shipSVG(info.kind, n, vertical, nation(nationId).hull);
-    const t0 = sinkingAt.get(`${owner}:${ship.id}`);
-    if (cls === "sunk" && t0 !== undefined && performance.now() - t0 < SINK_MS + 1500) {
-      // l'animation reprend là où elle en était si la grille est redessinée
-      d.classList.add("sinking");
-      d.style.setProperty("--t", `${t0 - performance.now()}ms`);
-      let b = "";
-      for (let i = 0; i < 10; i++) b += `<span class="bubble" style="left:${10 + Math.random() * 80}%;top:${20 + Math.random() * 60}%;--d:${Math.random() * 1600}ms;--s:${4 + Math.random() * 6}px"></span>`;
-      d.insertAdjacentHTML("beforeend", `<span class="swirl"></span>${b}`);
-    }
-    el.append(d);
-  }
-}
-
 function renderEnemy() {
   const mine = shots.filter((s) => s.by === me.uid);
-  const byCell = cellMarks(mine);
+  const byCell = G.cellMarks(mine);
   const sunkCells = new Set(mine.filter((s) => s.sunk).flatMap((s) => G.decodeFleet([s.sunk])[0].cells.map(([x, y]) => G.key(x, y))));
   const reveal = new Set((game?.status === "finished" ? oppFleet || [] : []).flatMap((s) => s.cells.map(([x, y]) => G.key(x, y))));
   const last = [...byCell.values()].filter((s) => !s.trail).at(-1);
@@ -1624,34 +1392,6 @@ function renderEnemy() {
   drawSonar("ships-enemy", mine);
   renderWeapons();
   renderEnemyWeapons();
-}
-
-/** Zones scannées au sonar : cadre 3×3 avec le nombre de cases de navire trouvées. */
-function drawSonar(layerId, list) {
-  // Torpilles ligne / colonne : on garde affiché le trajet balayé (jusqu'au navire touché)
-  for (const s of list) {
-    if ((s.kind !== "line" && s.kind !== "col") || s.result == null) continue;
-    const d = document.createElement("div");
-    const col = s.kind === "col", end = col ? s.y : s.x;
-    d.className = "torp-zone " + (col ? "v " : "h ") + (s.result === "miss" ? "miss" : "hit");
-    if (col) { d.style.gridColumn = `${s.x + 2}`; d.style.gridRow = `2 / ${end + 3}`; }
-    else { d.style.gridRow = `${s.y + 2}`; d.style.gridColumn = `2 / ${end + 3}`; }
-    d.innerHTML = `<span>${col ? "⬇" : "➡"}</span>`;
-    $(layerId).append(d);
-    // les cases balayées restent surlignées sur la grille
-    const board = $(layerId.replace("ships-", "board-"));
-    for (let i = 0; i <= end; i++) board.querySelector(col ? `.cell[data-x="${s.x}"][data-y="${i}"]` : `.cell[data-x="${i}"][data-y="${s.y}"]`)?.classList.add("swept", col ? "sv" : "sh");
-  }
-  for (const s of list) {
-    if (s.kind !== "sonar" || s.result == null) continue;
-    const z = G.zone3(s.x, s.y), xs = z.map((c) => c[0]), ys = z.map((c) => c[1]);
-    const d = document.createElement("div");
-    d.className = "sonar-zone" + (s.count ? " found" : "");
-    d.style.gridColumn = `${Math.min(...xs) + 2} / ${Math.max(...xs) + 3}`;
-    d.style.gridRow = `${Math.min(...ys) + 2} / ${Math.max(...ys) + 3}`;
-    d.innerHTML = `<span>${s.count}</span>`;
-    $(layerId).append(d);
-  }
 }
 
 $("btn-share-code").onclick = () => $("btn-share").onclick();

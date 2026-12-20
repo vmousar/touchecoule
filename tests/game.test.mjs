@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import * as G from "../game.js";
+import * as G from "../src/game/index.js";
 
 for (let i = 0; i < 500; i++) assert.ok(G.validateFleet(G.randomFleet()));
 const fleet = [

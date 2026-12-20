@@ -26,7 +26,7 @@ Flotte : porte-avions (5), croiseur (4), contre-torpilleur (3), sous-marin (3), 
 3. **Build → Firestore Database → Créer une base de données** → mode production → région `europe-west`.
 4. Onglet **Règles** de Firestore : colle le contenu de [`firestore.rules`](firestore.rules) → **Publier**.
 5. ⚙️ **Paramètres du projet → Vos applications → `</>` (Web)** → donne un nom → copie l'objet `firebaseConfig`
-   dans [`firebase-config.js`](firebase-config.js) puis commit (ou envoie-la à Claude, qui la mettra en place).
+   dans [`src/firebase/config.js`](src/firebase/config.js) puis commit (ou envoie-la à Claude, qui la mettra en place).
 
 ### 2. GitHub Pages
 Déjà actif : le site est publié depuis la branche `gh-pages` à l'adresse <https://vmousar.github.io/touchecoule/>.
@@ -42,13 +42,20 @@ C'est fini : ouvre l'adresse sur ton téléphone, puis **Ajouter à l'écran d'a
 
 | Fichier | Rôle |
 |---|---|
-| `index.html`, `styles.css` | Interface |
-| `app.js` | Connexion Google, parties en temps réel (Firestore), placement, tirs, animations |
-| `game.js` | Règles du jeu et IA de l'IA (sans dépendance, testé) |
-| `sounds.js` | Bruitages générés avec Web Audio (tir, plouf, explosion, coulé, victoire…) |
-| `manifest.webmanifest`, `sw.js`, `icons/` | Ce qui rend l'app installable et utilisable hors ligne |
+| `index.html`, `styles/` | Interface et feuilles de style |
+| `src/main.js` | Contrôleur : connexion, parties en temps réel, partie contre l'IA, placement, armes |
+| `src/game/` | Règles du jeu, armes spéciales et IA (sans dépendance, testé) |
+| `src/render/` | Dessin des grilles, navires et animations |
+| `src/ui/` | Outils d'interface, réglages, installation |
+| `src/audio/` | Bruitages générés avec Web Audio |
+| `src/firebase/` | Configuration et connexion Firebase |
+| `manifest.webmanifest`, `sw.js`, `assets/icons/` | Ce qui rend l'app installable et utilisable hors ligne |
 | `firestore.rules` | Sécurité : chaque flotte n'est lisible que par son propriétaire |
 
-Pour que personne ne puisse voir les navires de l'autre, chaque joueur garde sa flotte dans un document que lui seul peut lire. Quand tu tires, c'est l'appareil de ton adversaire qui vérifie la case et écrit « touché » ou « à l'eau ». Les deux joueurs doivent donc avoir l'app ouverte pendant la partie.
+Pour que personne ne puisse voir les navires de l'autre, chaque joueur garde sa flotte dans un document que lui seul peut lire. Quand tu tires, c'est l'appareil de ton adversaire qui vérifie la case et écrit « touché » ou « à l'eau ». Ton adversaire doit donc avoir l'app ouverte (même sur l'accueil) pour que tes tirs soient traités.
 
 Tests de la logique : `node tests/game.test.mjs`
+
+
+## Organisation du code
+Voir [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
