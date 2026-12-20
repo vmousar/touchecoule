@@ -6,21 +6,21 @@ import {
   signInAnonymously, updateProfile, signInWithPopup, signInWithRedirect, getRedirectResult, onAuthStateChanged, signOut,
   doc, collection, addDoc, setDoc, getDoc, getDocs, onSnapshot, query, where, orderBy,
   runTransaction, serverTimestamp, deleteDoc, updateDoc, writeBatch,
-} from "./firebase/client.js?v=44";
-import * as G from "./game/index.js?v=44";
-import { sounds, unlock } from "./audio/sounds.js?v=44";
-import { NATIONS, nation, shipInfo } from "./data/nations.js?v=44";
-import { shipSVG } from "./render/ships.js?v=44";
-import { icon, hydrateIcons } from "./ui/icons.js?v=44";
-import { $, show, toast } from "./ui/dom.js?v=44";
-import "./ui/pwa.js?v=44";
-import "./ui/settings.js?v=44";
-import { grid, drawShips, drawSonar, miniGrid, sinkingAt, SINK_MS } from "./render/board.js?v=44";
-import { shotPopup, impact, torpedo, lineTorpedo, sonarPing, reduceMotion } from "./render/effects.js?v=44";
-import { hideSplash } from "./ui/splash.js?v=44";
-import { MEDAL } from "./render/medal.js?v=44";
-import { initConnection, report as reportConn, setConnVisible, setDuo, isOffline } from "./ui/connection.js?v=44";
-import { initReactions, setReactionsAvailable, showReaction } from "./ui/reactions.js?v=44";
+} from "./firebase/client.js?v=45";
+import * as G from "./game/index.js?v=45";
+import { sounds, unlock } from "./audio/sounds.js?v=45";
+import { NATIONS, nation, shipInfo } from "./data/nations.js?v=45";
+import { shipSVG } from "./render/ships.js?v=45";
+import { icon, hydrateIcons } from "./ui/icons.js?v=45";
+import { $, show, toast } from "./ui/dom.js?v=45";
+import "./ui/pwa.js?v=45";
+import "./ui/settings.js?v=45";
+import { grid, drawShips, drawSonar, miniGrid, sinkingAt, SINK_MS } from "./render/board.js?v=45";
+import { shotPopup, impact, torpedo, lineTorpedo, sonarPing, reduceMotion } from "./render/effects.js?v=45";
+import { hideSplash } from "./ui/splash.js?v=45";
+import { MEDAL } from "./render/medal.js?v=45";
+import { initConnection, report as reportConn, setConnVisible, setDuo, isOffline } from "./ui/connection.js?v=45";
+import { initReactions, setReactionsAvailable, showReaction } from "./ui/reactions.js?v=45";
 hydrateIcons();
 // Bannière d'accueil : deux navires qui traversent la mer
 document.querySelectorAll(".hero-ship").forEach((el, i) => { el.innerHTML = shipSVG(i ? "frigate" : "carrier", i ? 3 : 5, false, i ? "#8a97a6" : "#6f7f90"); });
@@ -170,7 +170,7 @@ function watchMyGames() {
 }
 
 // ---------- Notifications : c'est à moi de jouer dans une autre partie ----------
-const needsMe = (g) => (g.status === "playing" && g.turn === me.uid) || (g.status === "placing" && !g.ready?.[me.uid]);
+const needsMe = (g) => (g.status === "playing" && g.turn === me.uid) || (g.status === "placing" && !g.ready?.[me.uid]) || rematchOffer(g);
 let knownTurns = null;
 // Parties à deux non ouvertes : on continue à répondre aux tirs de l'adversaire en arrière-plan,
 // sinon il resterait bloqué tant que je n'ouvre pas la partie.
@@ -216,8 +216,13 @@ function notifyTurns() {
     if (fresh.length) {
       const g = fresh[0], opp = g.players.find((p) => p !== me.uid);
       sounds.yourTurn(); navigator.vibrate?.([60, 40, 60]);
-      toast(`🎯 À toi de jouer contre ${firstName(g.names?.[opp])} ! Touche ici pour y aller`, 5000, () => openGame(g.id));
-      systemNotify(`À toi de jouer contre ${firstName(g.names?.[opp])} !`, g.id);
+      if (rematchOffer(g)) {
+        toast(`⚔️ ${firstName(g.names?.[opp])} te propose une revanche ! Touche ici pour accepter`, 6000, () => rematch(g.id));
+        systemNotify(`${firstName(g.names?.[opp])} te propose une revanche !`, g.rematch);
+      } else {
+        toast(`🎯 À toi de jouer contre ${firstName(g.names?.[opp])} ! Touche ici pour y aller`, 5000, () => openGame(g.id));
+        systemNotify(`À toi de jouer contre ${firstName(g.names?.[opp])} !`, g.id);
+      }
     }
   }
   knownTurns = ids;
@@ -292,6 +297,10 @@ function renderResume(saved) {
     const flag = nation(saved.cpuNation).flag;
     items.push({ mini: miniGrid(saved.shots.filter((s) => s.by === saved.uid)), ico: icon("bot") + " " + flag, title: `Contre ${(saved.game.names?.cpu || "L'IA").replace(/^L'/, "l'")}`, sub: saved.game.status === "placing" ? "placement de la flotte" : `${n} tirs · ${saved.game.turn === saved.uid ? "à toi de tirer" : "l'IA vise"}`, hot: saved.game.turn === saved.uid, go: () => resumeSolo(loadSolo()) });
   }
+  if (!me?.guest) for (const g of onlineGames.filter(rematchOffer)) {
+    const opp = g.players.find((p) => p !== me.uid);
+    items.push({ mini: miniGrid([]), ico: icon("replay") + " " + (g.nations?.[opp] ? nation(g.nations[opp]).flag : ""), title: `Revanche contre ${firstName(g.names?.[opp])}`, sub: "proposée ! touche pour accepter", hot: true, go: () => rematch(g.id) });
+  }
   if (!me?.guest) for (const g of onlineGames.filter((g) => g.status !== "finished")) {
     const opp = g.players.find((p) => p !== me.uid);
     items.push({ game: g, mini: miniGrid([]), ico: icon("users") + " " + (opp && g.nations?.[opp] ? nation(g.nations[opp]).flag : ""), title: opp ? `Contre ${firstName(g.names?.[opp])}` : "Partie à deux", sub: statusLabel(g), hot: g.status === "playing" && g.turn === me.uid, go: () => openGame(g.id) });
@@ -338,6 +347,7 @@ function renderGameList() {
     const open = document.createElement("button");
     open.className = "btn"; open.textContent = "Ouvrir";
     open.onclick = () => { setMenu(false); openGame(g.id); };
+    if (rematchOffer(g)) { open.textContent = "Revanche"; open.onclick = () => { setMenu(false); rematch(g.id); }; }
     if (needsMe(g)) { li.classList.add("hot"); open.classList.add("primary"); }
     li.append(info, open);
     if (g.status === "playing" || (g.status === "placing")) {
@@ -358,6 +368,7 @@ function renderGameList() {
 function statusLabel(g) {
   if (g.status === "waiting") return "invitation envoyée";
   if (g.status === "placing") return g.ready?.[me.uid] ? "l'adversaire place ses navires" : "à toi de placer tes navires !";
+  if (rematchOffer(g)) return "revanche proposée ! ⚔️";
   if (g.status === "finished" && g.abandoned) return g.abandoned === me.uid ? "abandonnée" : "gagnée (abandon) 🏆";
   if (g.status === "playing") return g.turn === me.uid ? "à toi de jouer !" : "au tour de l'adversaire";
   return g.winner === me.uid ? "gagnée 🏆" : "perdue";
@@ -366,15 +377,7 @@ function statusLabel(g) {
 $("btn-new").onclick = async () => {
   if (me?.guest) { askPseudo("Pour jouer à deux, choisis un pseudo ou connecte-toi avec Google."); return; }
   // L'identifiant de la partie est un code court facile à dicter (sans 0/O, 1/I/L)
-  const data = {
-    players: [me.uid],
-    names: { [me.uid]: me.displayName || "Joueur" },
-    nations: { [me.uid]: myNation },
-    photos: { [me.uid]: me.photoURL || "" },
-    status: "waiting", ready: {}, turn: null, winner: null,
-    special: specialOn(), weapons: specialOn() ? { [me.uid]: G.initialWeapons() } : {}, jam: null, bonus: null,
-    createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
-  };
+  const data = newGameData(specialOn());
   for (let i = 0; i < 6; i++) {
     const code = newCode(), ref = doc(db, "games", code);
     try {
@@ -383,6 +386,51 @@ $("btn-new").onclick = async () => {
     } catch (e) { if (i === 5) toast("Création impossible : " + e.code); }
   }
 };
+/** Nouvelle partie à deux en attente d'adversaire, créée par moi. */
+function newGameData(special, extra = {}) {
+  return {
+    players: [me.uid],
+    names: { [me.uid]: me.displayName || "Joueur" },
+    nations: { [me.uid]: myNation },
+    photos: { [me.uid]: me.photoURL || "" },
+    status: "waiting", ready: {}, turn: null, winner: null,
+    special, weapons: special ? { [me.uid]: G.initialWeapons() } : {}, jam: null, bonus: null,
+    createdAt: serverTimestamp(), updatedAt: serverTimestamp(), ...extra,
+  };
+}
+
+// ---------- Revanche ----------
+// Le premier qui touche « Revanche » crée la nouvelle partie (mêmes options) et l'inscrit dans l'ancienne
+// (champ `rematch`) ; l'adversaire voit « Accepter la revanche » et la rejoint en un toucher.
+// Transaction : si les deux touchent en même temps, ils tombent sur la même partie.
+async function rematch(id = gameId) {
+  if (!id || solo || me?.guest) return;
+  const oldRef = doc(db, "games", id);
+  try {
+    let code = null;
+    for (let i = 0; i < 6 && !code; i++) {
+      const c = newCode(), ref = doc(db, "games", c);
+      code = await runTransaction(db, async (tx) => {
+        const old = (await tx.get(oldRef)).data();
+        if (!old) throw Object.assign(new Error(), { code: "partie introuvable" });
+        if (old.rematch) {
+          const r = await tx.get(doc(db, "games", old.rematch));
+          if (r.exists() && (r.data().players.includes(me.uid) || r.data().status === "waiting")) return old.rematch;
+        }
+        if ((await tx.get(ref)).exists()) return null;
+        tx.set(ref, newGameData(!!old.special, { rematchOf: id }));
+        tx.update(oldRef, { rematch: c, rematchBy: me.uid, updatedAt: serverTimestamp() });
+        return c;
+      });
+    }
+    if (code) { hideEnd(); openGame(code); }
+  } catch (e) { toast("Revanche impossible : " + (e.code || e.message)); }
+}
+/** Revanche proposée par l'adversaire, que je n'ai pas encore acceptée (offre de moins de 12 h). */
+const rematchOffer = (g) => g?.status === "finished" && g.rematch && g.rematchBy && g.rematchBy !== me?.uid
+  && !onlineGames.some((x) => x.id === g.rematch)
+  && Date.now() - (g.updatedAt?.toMillis?.() ?? Date.now()) < 12 * 3600e3;
+
 const CODE_CHARS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 const newCode = () => Array.from(crypto.getRandomValues(new Uint8Array(5)), (b) => CODE_CHARS[b % CODE_CHARS.length]).join("");
 /** Code tapé à la main : majuscules, sans espaces, lettres ambiguës corrigées. */
@@ -413,7 +461,7 @@ let gameId = null, game = null, shots = [], myFleet = null, oppFleet = null;
 let unsubGame = null, unsubShots = null;
 let seenResults = new Set(), resolving = new Set(), firstShotsLoad = true;
 let placing = [], selected = G.FLEET[0].id, horizontal = true, hoverCell = null, selShip = null;
-let lastStatus = null, lastTurn = null, prevJam = null, lastReactAt = null;
+let lastStatus = null, lastTurn = null, prevJam = null, lastReactAt = null, prevRematch = null;
 
 function leaveGame() {
   hideEnd?.();
@@ -435,7 +483,7 @@ async function openGame(id, push = true) {
   $("status").textContent = "Chargement…";
   $("log").innerHTML = "";
   seenResults = new Set(); resolving = new Set(); firstShotsLoad = true;
-  placing = []; lastStatus = lastTurn = null; lastReactAt = null;
+  placing = []; lastStatus = lastTurn = prevRematch = null; lastReactAt = null;
 
   const ref = doc(db, "games", id);
   try {
@@ -491,7 +539,9 @@ function onGame(g) {
   if (g.status !== "waiting") $("wait-code-box").hidden = true;
   $("btn-invite").hidden = g.status !== "waiting";
   $("btn-replay").hidden = g.status !== "finished";
-  $("btn-replay").innerHTML = icon(solo ? "replay" : "home") + (solo ? " Rejouer" : " Nouvelle partie");
+  $("btn-replay").innerHTML = icon("replay") + (solo ? " Rejouer" : rematchOffer(g) ? " Accepter la revanche" : " Revanche");
+  if (g.status === "finished" && !solo) updateRematch(g, prevStatus === "finished" && !prevRematch);
+  prevRematch = g.rematch || null;
   if (g.status === "waiting") {
     const link = `${location.origin}${location.pathname}?partie=${gameId}`;
     $("invite-link").value = link; $("invite-code").textContent = gameId;
@@ -515,7 +565,8 @@ function onGame(g) {
 
   // Statut
   const st = $("status"); st.classList.remove("myturn");
-  if (g.status === "waiting") st.textContent = needPlace ? "En attente de l'adversaire… place tes navires en attendant." : "En attente de l'adversaire…";
+  if (g.status === "waiting" && g.rematchOf) st.textContent = "⚔️ Revanche proposée ! En attente que ton adversaire accepte…";
+  else if (g.status === "waiting") st.textContent = needPlace ? "En attente de l'adversaire… place tes navires en attendant." : "En attente de l'adversaire…";
   else if (g.status === "placing") st.textContent = needPlace ? "Place tes navires !" : "Prêt ! L'adversaire place ses navires…";
   else if (g.status === "playing") {
     if (g.turn === me.uid) { st.textContent = "🎯 À toi de tirer !"; st.classList.add("myturn"); }
@@ -669,7 +720,9 @@ function showEnd(g) {
     if (k < 1 && !$("end-overlay").hidden) requestAnimationFrame(tick);
   };
   requestAnimationFrame(tick);
-  $("end-replay").innerHTML = icon("replay") + (solo ? " Rejouer" : " Nouvelle partie à deux");
+  $("end-replay").innerHTML = icon("replay") + " Rejouer";
+  $("end-offer").hidden = true;
+  if (!solo) updateRematch(g, false);
   // pluie de confettis ou de bulles
   const fx = $("end-fx"); fx.innerHTML = "";
   const items = win ? ["🎉", "⭐", "🎊", "✨", "⚓"] : ["🫧", "💧", "🫧"];
@@ -687,12 +740,22 @@ function showEnd(g) {
 function hideEnd() { clearTimeout(endTimer); $("end-overlay").hidden = true; }
 $("end-quit").onclick = () => { hideEnd(); goHome(); };
 $("end-replay").onclick = () => {
+  if (!solo) return rematch();
   hideEnd();
-  const special = !!game?.special;
-  if (solo) return startSolo(solo.level, special);
-  $("chk-special").checked = special;
-  $("btn-new").onclick();
+  startSolo(solo.level, !!game?.special);
 };
+/** Bouton de revanche de l'écran de fin, selon qui l'a proposée ; `fresh` : l'offre vient d'arriver. */
+function updateRematch(g, fresh) {
+  const opp = opponent(), offer = rematchOffer(g);
+  $("end-replay").innerHTML = icon("replay") + (offer ? " Accepter la revanche" : g.rematch ? " Retour à la revanche" : " Revanche");
+  $("end-replay").classList.toggle("pulse", !!offer);
+  $("end-offer").hidden = !offer;
+  $("end-offer").textContent = offer ? `⚔️ ${firstName(g.names?.[opp])} te propose une revanche !` : "";
+  if (fresh && offer) {
+    sounds.join(); navigator.vibrate?.([60, 40, 60]);
+    if ($("end-overlay").hidden) toast(`⚔️ ${firstName(g.names?.[opp])} te propose une revanche ! Touche ici pour accepter`, 6000, () => rematch());
+  }
+}
 
 // ---------- Calque « Ma flotte » ----------
 // Pendant le tour adverse, ma flotte s'affiche toute seule ; elle se referme quand c'est à moi.
@@ -1204,7 +1267,7 @@ function quickSolo() {
   startSolo(localStorage.getItem("tc-level") || "normal");
 }
 $("menu-quick").onclick = () => { setMenu(false); quickSolo(); };
-$("btn-replay").onclick = () => (solo ? quickSolo() : $("btn-back").onclick());
+$("btn-replay").onclick = () => (solo ? quickSolo() : rematch());
 
 // ---------- Menu ☰ ----------
 function setMenu(open) {

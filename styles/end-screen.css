@@ -26,3 +26,8 @@
 @keyframes rise { to { transform: translateY(-110vh); } }
 .sound-set { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .sound-set .vol { flex: 1; min-width: 120px; accent-color: var(--accent); }
+/* Revanche proposée par l'adversaire */
+.end-offer { margin: 0 0 12px; padding: 8px 10px; border-radius: 12px; background: #ffd34d22; color: #ffd34d; font-weight: 600; animation: pop .4s; }
+.end-actions .btn.pulse { animation: rematch-pulse 1.4s ease-in-out infinite; }
+@keyframes rematch-pulse { 50% { transform: scale(1.04); box-shadow: 0 0 0 6px #ffd34d44; } }
+@media (prefers-reduced-motion: reduce) { .end-actions .btn.pulse { animation: none; } }
