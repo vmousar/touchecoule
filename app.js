@@ -6,12 +6,12 @@ import {
   getFirestore, doc, collection, addDoc, setDoc, getDoc, getDocs, onSnapshot, query, where, orderBy,
   runTransaction, serverTimestamp, deleteDoc, updateDoc, writeBatch,
 } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
-import { firebaseConfig } from "./firebase-config.js?v=38";
-import * as G from "./game.js?v=38";
-import { sounds, isMuted, setMuted, getVolume, setVolume, unlock } from "./sounds.js?v=38";
-import { NATIONS, nation, shipInfo } from "./nations.js?v=38";
-import { shipSVG } from "./ships.js?v=38";
-import { icon, hydrateIcons } from "./icons.js?v=38";
+import { firebaseConfig } from "./firebase-config.js?v=39";
+import * as G from "./game.js?v=39";
+import { sounds, isMuted, setMuted, getVolume, setVolume, unlock } from "./sounds.js?v=39";
+import { NATIONS, nation, shipInfo } from "./nations.js?v=39";
+import { shipSVG } from "./ships.js?v=39";
+import { icon, hydrateIcons } from "./icons.js?v=39";
 hydrateIcons();
 // Bannière d'accueil : deux navires qui traversent la mer
 document.querySelectorAll(".hero-ship").forEach((el, i) => { el.innerHTML = shipSVG(i ? "frigate" : "carrier", i ? 3 : 5, false, i ? "#8a97a6" : "#6f7f90"); });
@@ -445,12 +445,13 @@ function route() {
 let gameId = null, game = null, shots = [], myFleet = null, oppFleet = null;
 let unsubGame = null, unsubShots = null;
 let seenResults = new Set(), resolving = new Set(), firstShotsLoad = true;
-let placing = [], selected = G.FLEET[0].id, horizontal = true, hoverCell = null;
+let placing = [], selected = G.FLEET[0].id, horizontal = true, hoverCell = null, selShip = null;
 let lastStatus = null, lastTurn = null, prevJam = null;
 
 function leaveGame() {
   hideEnd?.();
   unsubGame?.(); unsubShots?.(); unsubGame = unsubShots = null;
+  document.body.classList.remove("placing");
   setTimeout(() => { if (me && !me.guest) notifyTurns(); });
   clearTimeout(cpuTimer); solo = null;
   clearTimeout(layerTimer); autoLayerOpen = false;
@@ -531,6 +532,9 @@ function onGame(g) {
   // Placement
   const needPlace = (g.status === "waiting" || g.status === "placing") && !g.ready?.[me.uid];
   $("placement").hidden = !needPlace;
+  $("place-bar").hidden = !needPlace;
+  document.body.classList.toggle("placing", needPlace);
+  if (!needPlace) selShip = null;
   if (needPlace && !placing.length) { placing = myFleet ? myFleet.map((s) => ({ ...s })) : G.randomFleet(); selected = null; }
 
   const screen = $("screen-game");
@@ -1359,22 +1363,48 @@ $("menu-new").onclick = () => { setMenu(false); $("btn-new").onclick(); };
 $("btn-invite").onclick = () => setMenu(true);
 
 // ---------- Placement ----------
+// Réserve : navires pas encore posés (on en choisit un, puis on touche une case)
 function buildPicker() {
   const p = $("fleet-picker"); p.innerHTML = "";
-  for (const f of G.FLEET) {
+  const left = G.FLEET.filter((f) => !placing.some((s) => s.id === f.id));
+  if (left.length && !left.some((f) => f.id === selected)) selected = left[0].id;
+  for (const f of left) {
     const b = document.createElement("button");
-    b.textContent = `${shipInfo(myNation, f.id).name} (${f.size})`;
+    b.innerHTML = `<span class="pips">${"<i></i>".repeat(f.size)}</span>`;
+    b.append(shipInfo(myNation, f.id).name);
     b.title = shipInfo(myNation, f.id).label;
-    b.className = (f.id === selected ? "sel " : "") + (placing.some((s) => s.id === f.id) ? "done" : "");
-    b.onclick = () => { selected = f.id; placing = placing.filter((s) => s.id !== f.id); sounds.place(); renderAll(); };
+    b.className = f.id === selected ? "sel" : "";
+    b.onclick = () => { selected = f.id; selShip = null; sounds.place(); renderAll(); };
     p.append(b);
   }
+  p.hidden = !left.length;
+  $("place-hint").textContent = left.length
+    ? `Choisis un bateau ci-dessous puis touche une case (${horizontal ? "horizontal" : "vertical"})`
+    : selShip ? "Bateau sélectionné : pivote-le ou retire-le" : "Touche un bateau pour le pivoter ou le retirer · appui long pour le déplacer";
   $("btn-ready").disabled = !G.validateFleet(placing);
-  $("orient").textContent = horizontal ? "horizontal" : "vertical";
+  $("btn-remove").hidden = !selShip;
+  $("orient").textContent = selShip || !left.length ? "Pivoter" : horizontal ? "Horizontal" : "Vertical";
 }
-$("btn-rotate").onclick = () => { horizontal = !horizontal; sounds.place(); renderAll(); };
-$("btn-random").onclick = () => { placing = G.randomFleet(); selected = null; sounds.place(); renderAll(); };
-$("btn-clear").onclick = () => { placing = []; selected = G.FLEET[0].id; renderAll(); };
+/** Pivote un navire posé autour de sa première case ; on le décale si besoin pour qu'il rentre. */
+function rotateShip(id) {
+  const ship = placing.find((s) => s.id === id); if (!ship) return false;
+  const horiz = ship.cells.length < 2 || ship.cells[0][1] === ship.cells[1][1];
+  const [x0, y0] = ship.cells[0], n = ship.cells.length, others = placing.filter((s) => s !== ship);
+  for (let k = 0; k < n; k++) {
+    const x = horiz ? x0 : x0 - k, y = horiz ? y0 - k : y0;
+    if (x < 0 || y < 0) continue;
+    const cells = G.shipCells(x, y, n, !horiz);
+    if (G.canPlace(others, cells, id)) { placing = others.concat({ id, cells }); return true; }
+  }
+  return false;
+}
+$("btn-rotate").onclick = () => {
+  if (selShip) { if (rotateShip(selShip)) sounds.place(); else { sounds.invalid(); toast("Pas la place pour le pivoter ici"); } }
+  else { horizontal = !horizontal; sounds.place(); }
+  renderAll();
+};
+$("btn-remove").onclick = () => { placing = placing.filter((s) => s.id !== selShip); selected = selShip; selShip = null; sounds.place(); renderAll(); };
+$("btn-random").onclick = () => { placing = G.randomFleet(); selected = null; selShip = null; sounds.place(); renderAll(); };
 $("btn-ready").onclick = async () => {
   if (!G.validateFleet(placing)) return;
   if (solo) {
@@ -1404,8 +1434,10 @@ $("btn-ready").onclick = async () => {
 
 function placeAt(x, y) {
   const existing = placing.find((s) => s.cells.some(([cx, cy]) => cx === x && cy === y));
-  if (existing) { placing = placing.filter((s) => s !== existing); selected = existing.id; sounds.place(); renderAll(); return; }
-  const f = G.FLEET.find((f) => f.id === selected);
+  // toucher un bateau le sélectionne (ou le désélectionne)
+  if (existing) { selShip = selShip === existing.id ? null : existing.id; sounds.place(); renderAll(); return; }
+  if (selShip) { selShip = null; renderAll(); return; }
+  const f = G.FLEET.find((f) => f.id === selected && !placing.some((s) => s.id === f.id));
   if (!f) return;
   const cells = G.shipCells(x, y, f.size, horizontal);
   if (!G.canPlace(placing, cells, f.id)) { sounds.invalid(); return; }
@@ -1545,7 +1577,7 @@ function drawShips(layerId, list, owner) {
     const x0 = Math.min(...xs), y0 = Math.min(...ys), n = ship.cells.length;
     const info = shipInfo(nationId, ship.id);
     const d = document.createElement("div");
-    d.className = "ship-svg " + (cls || "");
+    d.className = "ship-svg " + (cls || "") + (layerId === "ships-me" && !$("placement").hidden && ship.id === selShip ? " picked" : "");
     d.title = info.label;
     d.style.gridColumn = `${x0 + 2} / span ${vertical ? 1 : n}`;
     d.style.gridRow = `${y0 + 2} / span ${vertical ? n : 1}`;

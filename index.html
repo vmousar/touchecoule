@@ -15,8 +15,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Russo+One&display=swap">
-  <link rel="stylesheet" href="styles.css?v=38">
-  <script type="module" src="app.js?v=38"></script>
+  <link rel="stylesheet" href="styles.css?v=39">
+  <script type="module" src="app.js?v=39"></script>
 </head>
 <body>
   <header class="topbar">
@@ -140,15 +140,18 @@
           <b id="wait-code"></b>
           <button id="btn-share-code" class="btn small"><i data-i="share"></i> Partager</button>
         </div>
-        <p><b>Ta flotte est placée au hasard.</b> Relance si elle ne te plaît pas, ou <b>garde le doigt appuyé sur un navire</b> pour le soulever et le faire glisser (vert = possible, rouge = impossible), puis valide.</p>
-        <label class="nation-pick">Ma nation : <select id="nation-select" class="select"></select></label>
-        <div id="fleet-picker" class="fleet-picker"></div>
-        <div class="row">
-          <button id="btn-rotate" class="btn"><i data-i="rotate"></i> <span id="orient">horizontal</span></button>
-          <button id="btn-random" class="btn"><i data-i="dice"></i> Relancer</button>
-          <button id="btn-clear" class="btn"><i data-i="hand"></i> Tout placer à la main</button>
-          <button id="btn-ready" class="btn primary" disabled><i data-i="check"></i> Valider ma flotte</button>
+        <div class="place-head">
+          <p id="place-hint" class="place-hint">Touche un bateau pour le pivoter ou le retirer · appui long pour le déplacer</p>
+          <select id="nation-select" class="select nation-mini" aria-label="Ma nation"></select>
         </div>
+        <div id="fleet-picker" class="fleet-picker reserve"></div>
+      </div>
+      <!-- Barre d'actions de la mise en place, en bas sous le pouce -->
+      <div id="place-bar" class="place-bar" hidden>
+        <button id="btn-random" class="pb"><i data-i="dice"></i><span>Aléatoire</span></button>
+        <button id="btn-rotate" class="pb"><i data-i="rotate"></i><span id="orient">Pivoter</span></button>
+        <button id="btn-remove" class="pb" hidden><i data-i="close"></i><span>Retirer</span></button>
+        <button id="btn-ready" class="pb main" disabled><i data-i="check"></i><span>Valider</span></button>
       </div>
 
       <div class="arena">
