@@ -6,12 +6,12 @@ import {
   getFirestore, doc, collection, addDoc, setDoc, getDoc, getDocs, onSnapshot, query, where, orderBy,
   runTransaction, serverTimestamp, deleteDoc, updateDoc, writeBatch,
 } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
-import { firebaseConfig } from "./firebase-config.js?v=39";
-import * as G from "./game.js?v=39";
-import { sounds, isMuted, setMuted, getVolume, setVolume, unlock } from "./sounds.js?v=39";
-import { NATIONS, nation, shipInfo } from "./nations.js?v=39";
-import { shipSVG } from "./ships.js?v=39";
-import { icon, hydrateIcons } from "./icons.js?v=39";
+import { firebaseConfig } from "./firebase-config.js?v=40";
+import * as G from "./game.js?v=40";
+import { sounds, isMuted, setMuted, getVolume, setVolume, unlock } from "./sounds.js?v=40";
+import { NATIONS, nation, shipInfo } from "./nations.js?v=40";
+import { shipSVG } from "./ships.js?v=40";
+import { icon, hydrateIcons } from "./icons.js?v=40";
 hydrateIcons();
 // Bannière d'accueil : deux navires qui traversent la mer
 document.querySelectorAll(".hero-ship").forEach((el, i) => { el.innerHTML = shipSVG(i ? "frigate" : "carrier", i ? 3 : 5, false, i ? "#8a97a6" : "#6f7f90"); });

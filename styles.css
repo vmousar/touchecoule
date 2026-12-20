@@ -705,3 +705,42 @@ body.placing main { padding-bottom: 130px; }
 .ship-svg.picked { outline: 3px solid #ffd34d; outline-offset: 2px; border-radius: 8px; z-index: 6; animation: picked 1s ease-in-out infinite alternate; }
 @keyframes picked { to { outline-color: #ffd34d66; } }
 .phase-placing #btn-close-fleet, .phase-waiting #btn-close-fleet, .phase-placing #me-wrap .journal, .phase-waiting #me-wrap .journal { display: none; }
+
+/* ---------- Rotation de l'écran : pas d'agrandissement automatique du texte, grille à la taille de l'écran ---------- */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body { overflow-x: hidden; }
+.board-stage { width: 100%; margin: 0 auto; }
+@media (orientation: landscape) and (max-height: 560px) {
+  .topbar { padding-top: calc(4px + env(safe-area-inset-top)); padding-bottom: 4px; padding-left: max(14px, env(safe-area-inset-left)); padding-right: max(14px, env(safe-area-inset-right)); }
+  main { padding-left: max(12px, env(safe-area-inset-left)); padding-right: max(12px, env(safe-area-inset-right)); }
+  .hud { padding: 6px 10px; }
+  /* la grille tient dans la hauteur visible */
+  .board-stage { width: min(100%, calc(100dvh - 150px)); min-width: 260px; }
+  .board-wrap { max-width: calc(100dvh - 110px + 20px); margin-left: auto; margin-right: auto; }
+  .phase-playing #me-wrap, .phase-finished #me-wrap { width: min(94vw, calc(100dvh - 40px)); max-height: calc(100dvh - 20px); }
+  .phase-playing #me-wrap .board-stage, .phase-finished #me-wrap .board-stage { width: min(100%, calc(100dvh - 120px)); }
+  .hero-banner { height: 110px; }
+  .place-bar { padding-top: 6px; padding-bottom: calc(6px + env(safe-area-inset-bottom)); }
+  .pb { flex-direction: row; justify-content: center; padding: 7px 10px; max-width: 190px; }
+  .pb .ic { width: 20px; height: 20px; }
+  body.placing main { padding-bottom: 80px; }
+  .fab { width: 52px; height: 52px; }
+}
+/* Paysage sur téléphone : bandeau et réglages à gauche, grille à droite qui tient dans la hauteur */
+@media (orientation: landscape) and (max-height: 560px) {
+  main { max-width: none; padding-top: 6px; }
+  #screen-game:not([hidden]) { display: grid; grid-template-columns: minmax(200px, 30%) 1fr; column-gap: 12px; align-items: start; }
+  #screen-game > .hud { grid-column: 1; flex-wrap: wrap; justify-content: center; position: sticky; top: 46px; }
+  #screen-game > .hud .hud-mid { flex-basis: 100%; order: -1; }
+  #screen-game > #placement { grid-column: 1; }
+  #screen-game > .arena { grid-column: 2; grid-row: 1 / span 3; }
+  .board-wrap { padding: 6px 8px; }
+  .board-head { margin-bottom: 2px; }
+  .board-stage { width: min(100%, calc(100dvh - 104px)); }
+  .phase-playing #enemy-wrap .ticker { display: none; }
+  .phase-placing #me-wrap .board-stage, .phase-waiting #me-wrap .board-stage { width: min(100%, calc(100dvh - 150px)); }
+  .place-bar { left: 0; right: auto; width: min(30%, 320px); flex-wrap: wrap; background: none; padding-left: max(12px, env(safe-area-inset-left)); }
+  .pb { max-width: none; flex: 1 1 40%; }
+  .pb.main { flex-basis: 100%; }
+  body.placing main { padding-bottom: 20px; }
+}
