@@ -1,9 +1,9 @@
 // Service worker : l'app s'ouvre même sans réseau (le jeu en ligne, lui, a besoin d'Internet).
-const VERSION = "tc-v40";
+const VERSION = "tc-v41";
 const SHELL = [
   "./", "index.html", "manifest.webmanifest",
   "styles/base.css", "styles/effects.css", "styles/layout.css", "styles/special-mode.css", "styles/end-screen.css",
-  "styles/theme-light.css", "styles/themes.css", "styles/graphics.css", "styles/placement.css", "styles/responsive.css",
+  "styles/theme-light.css", "styles/themes.css", "styles/graphics.css", "styles/placement.css", "styles/responsive.css", "styles/ambience-themes.css",
   "src/main.js", "src/ui/dom.js", "src/ui/pwa.js", "src/ui/settings.js", "src/ui/icons.js",
   "src/game/index.js", "src/game/rules.js", "src/game/ai.js", "src/game/weapons.js", "src/game/marks.js", "src/game/voice.js",
   "src/render/board.js", "src/render/effects.js", "src/render/ships.js", "src/render/medal.js",

@@ -6,18 +6,18 @@ import {
   signInAnonymously, updateProfile, signInWithPopup, signInWithRedirect, getRedirectResult, onAuthStateChanged, signOut,
   doc, collection, addDoc, setDoc, getDoc, getDocs, onSnapshot, query, where, orderBy,
   runTransaction, serverTimestamp, deleteDoc, updateDoc, writeBatch,
-} from "./firebase/client.js?v=40";
-import * as G from "./game/index.js?v=40";
-import { sounds, unlock } from "./audio/sounds.js?v=40";
-import { NATIONS, nation, shipInfo } from "./data/nations.js?v=40";
-import { shipSVG } from "./render/ships.js?v=40";
-import { icon, hydrateIcons } from "./ui/icons.js?v=40";
-import { $, show, toast } from "./ui/dom.js?v=40";
-import "./ui/pwa.js?v=40";
-import "./ui/settings.js?v=40";
-import { grid, drawShips, drawSonar, miniGrid, sinkingAt, SINK_MS } from "./render/board.js?v=40";
-import { shotPopup, impact, torpedo, lineTorpedo, sonarPing, reduceMotion } from "./render/effects.js?v=40";
-import { MEDAL } from "./render/medal.js?v=40";
+} from "./firebase/client.js?v=41";
+import * as G from "./game/index.js?v=41";
+import { sounds, unlock } from "./audio/sounds.js?v=41";
+import { NATIONS, nation, shipInfo } from "./data/nations.js?v=41";
+import { shipSVG } from "./render/ships.js?v=41";
+import { icon, hydrateIcons } from "./ui/icons.js?v=41";
+import { $, show, toast } from "./ui/dom.js?v=41";
+import "./ui/pwa.js?v=41";
+import "./ui/settings.js?v=41";
+import { grid, drawShips, drawSonar, miniGrid, sinkingAt, SINK_MS } from "./render/board.js?v=41";
+import { shotPopup, impact, torpedo, lineTorpedo, sonarPing, reduceMotion } from "./render/effects.js?v=41";
+import { MEDAL } from "./render/medal.js?v=41";
 hydrateIcons();
 // Bannière d'accueil : deux navires qui traversent la mer
 document.querySelectorAll(".hero-ship").forEach((el, i) => { el.innerHTML = shipSVG(i ? "frigate" : "carrier", i ? 3 : 5, false, i ? "#8a97a6" : "#6f7f90"); });

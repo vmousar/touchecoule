@@ -1,6 +1,6 @@
 // Effets visuels sur les grilles : bulle de résultat, missile, explosion, gerbe d'eau, torpille, sonar.
 // Aucune règle de jeu ici : on reçoit seulement quelle grille ("enemy" | "me") et quelle case.
-import { $ } from "../ui/dom.js?v=40";
+import { $ } from "../ui/dom.js?v=41";
 
 // Bulle de résultat sur la grille, dans la moitié opposée à la case visée pour ne jamais la cacher
 const popTimers = {};

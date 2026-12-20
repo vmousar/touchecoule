@@ -1,0 +1,63 @@
+/* Thèmes supplémentaires (tropical, glacial, radar vert) et ambiances (mouettes, brume, pluie).
+   Les cases des grilles gardent leurs couleurs dans tous les thèmes. */
+.toggle.pick { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.toggle.pick .select { width: auto; padding: 6px 8px; }
+
+/* Tropical : lagon turquoise, sable et corail */
+html.theme-tropical { --accent: #0f9d8f; --warn: #e07a2f; }
+html.theme-tropical body { background: linear-gradient(180deg, #e9f7f2 0%, #bfeee3 55%, #f3e2bd 100%) fixed; }
+html.theme-tropical .topbar { background: #f4fbf8ee; border-bottom-color: #9fdccd; }
+html.theme-tropical .card, html.theme-tropical .hud { border-color: #a6dccf; background: #fbfffdf2; }
+html.theme-tropical .btn.primary, html.theme-tropical .big-btn { background: linear-gradient(#26c6b0, #0f9d8f); border-color: #0f9d8f; }
+html.theme-tropical .hero-banner { background: linear-gradient(180deg, #7fd8f0 0%, #c9f1f7 45%, #25c1c9 46%, #0f8fa5 100%); }
+html.theme-tropical .hero-banner .sun { background: radial-gradient(circle, #fff8d6, #ffc94d 60%, #ffc94d00 72%); }
+
+/* Glacial : blanc bleuté, givre */
+html.theme-glacial { --accent: #3a7bd5; --warn: #5b8fd9; }
+html.theme-glacial body { background: linear-gradient(180deg, #f4f9ff 0%, #dbe9f7 60%, #c7dcf1 100%) fixed; }
+html.theme-glacial body::before { content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 0;
+  background: radial-gradient(circle at 10% 0%, #ffffffcc, #fff0 40%), radial-gradient(circle at 90% 100%, #ffffffaa, #fff0 45%); }
+html.theme-glacial .topbar { background: #f7fbffee; border-bottom-color: #c3d8ee; }
+html.theme-glacial .card, html.theme-glacial .hud { border-color: #c3d8ee; background: #fbfdfff2; box-shadow: 0 6px 20px #3a7bd51a, inset 0 1px 0 #fff; }
+html.theme-glacial .btn.primary, html.theme-glacial .big-btn { background: linear-gradient(#6aa6f0, #3a7bd5); border-color: #3a7bd5; }
+html.theme-glacial .hero-banner { background: linear-gradient(180deg, #b9d6f2 0%, #eaf3fb 45%, #6f9fc9 46%, #3d6f9e 100%); }
+html.theme-glacial main { position: relative; z-index: 1; }
+
+/* Radar vert : écran de sonar phosphorescent */
+html.theme-radar { --bg: #020d06; --text: #d9ffe6; --muted: #74b98d; --accent: #3dff8b; --line: #1f6a3c; --card: #04170dcc; --warn: #c8ff4d; }
+html.theme-radar body { background: radial-gradient(ellipse at 50% -10%, #0c3a1f 0%, #041a0c 45%, #020d06 100%) fixed; }
+html.theme-radar body::before { content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 0; opacity: .25;
+  background: repeating-linear-gradient(0deg, #3dff8b10 0 1px, #0000 1px 3px); }
+html.theme-radar main { position: relative; z-index: 1; }
+html.theme-radar .topbar { background: #010a05cc; border-bottom-color: #3dff8b22; }
+html.theme-radar .card, html.theme-radar .hud { border-color: #1f6a3c; box-shadow: 0 0 0 1px #3dff8b1a inset, 0 8px 24px #0008; }
+html.theme-radar .hud { background: linear-gradient(90deg, #04200fee, #062a15ee); }
+html.theme-radar .hud-btn, html.theme-radar .btn { background: #06301a; border-color: #2a8a52; color: var(--text); }
+html.theme-radar .btn.primary, html.theme-radar .big-btn { background: linear-gradient(#5dffa0, #1fbf63); border-color: #8fffbe; color: #021208; }
+html.theme-radar h2 .ic, html.theme-radar h3 .ic, html.theme-radar .topbar h1 .ic { color: var(--accent); }
+html.theme-radar .hero-banner { background: radial-gradient(circle at 80% 30%, #0e4d27 0%, #062a15 50%, #031a0c 100%); border-color: #1f6a3c; }
+html.theme-radar .hero-banner .sun { background: none; border: 2px solid #3dff8b88; box-shadow: 0 0 0 10px #3dff8b22, 0 0 0 22px #3dff8b11; animation: sonarSun 2.4s ease-out infinite; }
+@keyframes sonarSun { 50% { box-shadow: 0 0 0 16px #3dff8b11, 0 0 0 30px #3dff8b08; } }
+html.theme-radar .hero-title { color: #b6ffd0; text-shadow: 0 0 12px #3dff8b88; }
+
+/* Ambiances */
+.ambience { position: fixed; inset: 0; pointer-events: none; z-index: 25; overflow: hidden; }
+.gull { position: absolute; left: -60px; top: var(--y); width: calc(34px * var(--s)); color: #ffffffd0; filter: drop-shadow(0 2px 1px #0004);
+  animation: gullFly var(--d) linear var(--delay) infinite, gullFlap .5s ease-in-out infinite alternate; }
+html.light .gull { color: #3d4f62cc; }
+@keyframes gullFly { 0% { transform: translate(0, 0); } 50% { transform: translate(55vw, -3vh); } 100% { transform: translate(calc(100vw + 120px), 2vh); } }
+@keyframes gullFlap { to { scale: 1 .55; } }
+.fog { position: absolute; inset: -20% -50%; background:
+  radial-gradient(ellipse 30% 18% at 20% 40%, #ffffff30, #fff0 70%), radial-gradient(ellipse 35% 20% at 70% 70%, #ffffff28, #fff0 70%), radial-gradient(ellipse 25% 15% at 50% 20%, #ffffff22, #fff0 70%);
+  animation: fogDrift 40s linear infinite; }
+.fog.f2 { animation-duration: 65s; animation-direction: reverse; opacity: .8; }
+html.light .fog { filter: brightness(.95) contrast(.9); }
+@keyframes fogDrift { from { transform: translateX(-10%); } to { transform: translateX(10%); } }
+.rain { position: absolute; inset: -100px 0 0; background: repeating-linear-gradient(105deg, #0000 0 18px, #bfe3ff55 18px 19px, #0000 19px 41px);
+  animation: rainFall .45s linear infinite; opacity: .55; }
+.rain.r2 { background-size: 70px 70px; animation-duration: .7s; opacity: .35; }
+html.light .rain { background-image: repeating-linear-gradient(105deg, #0000 0 18px, #3d6f9e55 18px 19px, #0000 19px 41px); }
+@keyframes rainFall { to { transform: translate(-18px, 100px); } }
+@media (prefers-reduced-motion: reduce) { .ambience * { animation: none !important; } .gull { display: none; } }
+html.theme-radar .big-btn.locked-btn { background: #06301a; border-color: #2a8a52; color: var(--muted); box-shadow: none; }
+html.light .hero-sub { text-shadow: 0 1px 4px #000a, 0 0 2px #000a; }
