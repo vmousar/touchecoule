@@ -1,5 +1,5 @@
 // Mode spécial : une arme par navire, rechargement, résolution des tirs groupés et passage de la main.
-import { SIZE, LETTERS, FLEET, key, label, shipCells, canPlace, resolveShot } from "./rules.js?v=45";
+import { SIZE, LETTERS, FLEET, key, label, shipCells, canPlace, resolveShot } from "./rules.js?v=46";
 export const WEAPONS = [
   { id: "jam", slot: "porte-avions", icon: "📡", name: "Brouillage", uses: 1, target: false, desc: "L'adversaire passe son prochain tour" },
   { id: "salvo", slot: "croiseur", icon: "✳️", name: "Salve en croix", uses: 1, target: true, desc: "Frappe la case visée et ses 4 voisines" },

@@ -1,26 +1,28 @@
 // Contrôleur de l'application : connexion, accueil, parties à deux (Firestore), partie contre l'IA,
 // mise en place de la flotte, armes spéciales. Il relie la logique (game/), le rendu (render/),
 // le son (audio/) et les données (firebase/).
-import {
+import { loadFirebase } from "./firebase/load.js?v=46";
+import * as G from "./game/index.js?v=46";
+import { sounds, unlock } from "./audio/sounds.js?v=46";
+import { NATIONS, nation, shipInfo } from "./data/nations.js?v=46";
+import { shipSVG } from "./render/ships.js?v=46";
+import { icon, hydrateIcons } from "./ui/icons.js?v=46";
+import { $, show, toast } from "./ui/dom.js?v=46";
+import "./ui/pwa.js?v=46";
+import "./ui/settings.js?v=46";
+import { grid, drawShips, drawSonar, miniGrid, sinkingAt, SINK_MS } from "./render/board.js?v=46";
+import { shotPopup, impact, torpedo, lineTorpedo, sonarPing, reduceMotion } from "./render/effects.js?v=46";
+import { hideSplash } from "./ui/splash.js?v=46";
+import { MEDAL } from "./render/medal.js?v=46";
+import { initConnection, report as reportConn, setConnVisible, setDuo, isOffline } from "./ui/connection.js?v=46";
+import { initReactions, setReactionsAvailable, showReaction } from "./ui/reactions.js?v=46";
+const FB = await loadFirebase();
+const {
   auth, db, provider, firebaseReady,
   signInAnonymously, updateProfile, signInWithPopup, signInWithRedirect, getRedirectResult, onAuthStateChanged, signOut,
   doc, collection, addDoc, setDoc, getDoc, getDocs, onSnapshot, query, where, orderBy,
   runTransaction, serverTimestamp, deleteDoc, updateDoc, writeBatch,
-} from "./firebase/client.js?v=45";
-import * as G from "./game/index.js?v=45";
-import { sounds, unlock } from "./audio/sounds.js?v=45";
-import { NATIONS, nation, shipInfo } from "./data/nations.js?v=45";
-import { shipSVG } from "./render/ships.js?v=45";
-import { icon, hydrateIcons } from "./ui/icons.js?v=45";
-import { $, show, toast } from "./ui/dom.js?v=45";
-import "./ui/pwa.js?v=45";
-import "./ui/settings.js?v=45";
-import { grid, drawShips, drawSonar, miniGrid, sinkingAt, SINK_MS } from "./render/board.js?v=45";
-import { shotPopup, impact, torpedo, lineTorpedo, sonarPing, reduceMotion } from "./render/effects.js?v=45";
-import { hideSplash } from "./ui/splash.js?v=45";
-import { MEDAL } from "./render/medal.js?v=45";
-import { initConnection, report as reportConn, setConnVisible, setDuo, isOffline } from "./ui/connection.js?v=45";
-import { initReactions, setReactionsAvailable, showReaction } from "./ui/reactions.js?v=45";
+} = FB;
 hydrateIcons();
 // Bannière d'accueil : deux navires qui traversent la mer
 document.querySelectorAll(".hero-ship").forEach((el, i) => { el.innerHTML = shipSVG(i ? "frigate" : "carrier", i ? 3 : 5, false, i ? "#8a97a6" : "#6f7f90"); });
@@ -38,6 +40,7 @@ if (!firebaseReady) { show("screen-setup"); throw new Error("src/firebase/config
 getRedirectResult(auth).catch((e) => toast("Connexion impossible : " + e.code));
 // Sur GitHub Pages, la fenêtre pop-up est la méthode la plus fiable ; la redirection sert de secours.
 async function login() {
+  if (needsNetwork("te connecter")) return;
   try {
     await signInWithPopup(auth, provider);
   } catch (e) {
@@ -47,6 +50,24 @@ async function login() {
   }
 }
 $("btn-login").onclick = login;
+
+/** Les parties à deux (et la connexion au compte) ont besoin d'Internet ; le solo, non. */
+function needsNetwork(what = "jouer à deux") {
+  if (navigator.onLine && FB.loaded) return false;
+  sounds.invalid();
+  toast(navigator.onLine
+    ? `Le réseau est revenu : relance l'app pour ${what}.`
+    : `Pas de réseau : il faut Internet pour ${what}. Tu peux jouer contre l'ordinateur en attendant.`, 5000);
+  return true;
+}
+/** Démarrage sans réseau : on reprend la partie solo de l'appareil (ou on en lance une) sans attendre Firestore. */
+function startOffline() {
+  if (!autoOpen) return;
+  autoOpen = false;
+  if (!gameId) loadSolo() ? goHome() : quickSolo();
+  renderGameList();
+}
+addEventListener("online", () => { if (!FB.loaded) toast("Réseau revenu : relance l'app pour retrouver ton compte et les parties à deux.", 5000); });
 
 // ---------- Connexion avec un pseudo (compte anonyme Firebase, lié à cet appareil) ----------
 function askPseudo(msg) {
@@ -64,6 +85,7 @@ $("pseudo-form").onsubmit = async (e) => {
   e.preventDefault();
   const name = $("pseudo-input").value.trim().replace(/\s+/g, " ").slice(0, 20);
   if (name.length < 2) { toast("Choisis un pseudo d'au moins 2 lettres"); return; }
+  if (needsNetwork("te connecter")) return;
   localStorage.setItem("tc-pseudo", name);
   $("btn-pseudo-ok").disabled = true;
   try { await signInAnonymously(auth); }
@@ -118,6 +140,8 @@ onAuthStateChanged(auth, async (user) => {
   }
   if (wasGuestInSolo) leaveGame();
   watchMyGames();
+  // Sans réseau, Firestore ne répond pas : on file sur le solo de l'appareil (et pareil si le réseau rame)
+  if (!navigator.onLine) startOffline(); else setTimeout(startOffline, 6000);
   if (new URLSearchParams(location.search).get("partie")) { autoOpen = false; route(); }
   else if (!gameId) autoOpen = true;
 });
@@ -155,7 +179,7 @@ function watchMyGames() {
   unsubList = onSnapshot(query(collection(db, "games"), where("players", "array-contains", me.uid)), async (snap) => {
     onlineGames = snap.docs.map((d) => ({ id: d.id, ...d.data() }))
       .sort((a, b) => (b.updatedAt?.toMillis?.() ?? 0) - (a.updatedAt?.toMillis?.() ?? 0));
-    if (autoOpen) {
+    if (autoOpen && (!snap.metadata.fromCache || !navigator.onLine)) {
       autoOpen = false;
       await syncSoloFromCloud();
       const myTurn = onlineGames.find((g) => g.status === "playing" && g.turn === me.uid);
@@ -375,6 +399,7 @@ function statusLabel(g) {
 }
 
 $("btn-new").onclick = async () => {
+  if (needsNetwork("créer une partie à deux")) return;
   if (me?.guest) { askPseudo("Pour jouer à deux, choisis un pseudo ou connecte-toi avec Google."); return; }
   // L'identifiant de la partie est un code court facile à dicter (sans 0/O, 1/I/L)
   const data = newGameData(specialOn());
@@ -405,6 +430,7 @@ function newGameData(special, extra = {}) {
 // Transaction : si les deux touchent en même temps, ils tombent sur la même partie.
 async function rematch(id = gameId) {
   if (!id || solo || me?.guest) return;
+  if (needsNetwork("lancer la revanche")) return;
   const oldRef = doc(db, "games", id);
   try {
     let code = null;
@@ -441,6 +467,7 @@ $("form-join").onsubmit = (e) => {
   let id = v.match(/[?&]partie=([\w-]+)/)?.[1] || v;
   if (/^[\w\s-]{4,7}$/.test(id) && id.replace(/[\s-]/g, "").length === 5) id = normCode(id);
   if (!id) return;
+  if (needsNetwork("rejoindre une partie à deux")) return;
   if (me?.guest) { history.pushState({}, "", `${location.pathname}?partie=${id}`); askPseudo("Choisis un pseudo (ou connecte-toi avec Google) pour rejoindre la partie."); return; }
   openGame(id);
 };
@@ -476,6 +503,7 @@ function leaveGame() {
 
 async function openGame(id, push = true) {
   if (gameId === id) return;
+  if (needsNetwork("ouvrir une partie à deux")) { goHome(); return; }
   leaveGame();
   gameId = id;
   if (push) history.pushState({}, "", `?partie=${encodeURIComponent(id)}`);

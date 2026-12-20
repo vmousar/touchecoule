@@ -1,5 +1,5 @@
 // Application installable : service worker (hors ligne, mises à jour) et bouton « Installer ».
-import { $ } from "./dom.js?v=45";
+import { $ } from "./dom.js?v=46";
 
 if ("serviceWorker" in navigator) {
   navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then((r) => r.update()).catch(() => {});

@@ -3,7 +3,7 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
 import { getAuth, GoogleAuthProvider } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
 import { getFirestore } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
-import { firebaseConfig } from "./config.js?v=45";
+import { firebaseConfig } from "./config.js?v=46";
 
 export const firebaseReady = !firebaseConfig.apiKey.startsWith("A_REMPLACER");
 const fb = firebaseReady ? initializeApp(firebaseConfig) : null;

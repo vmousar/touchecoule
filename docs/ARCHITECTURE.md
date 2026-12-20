@@ -49,7 +49,7 @@ tests/game.test.mjs      tests de la logique (node tests/game.test.mjs)
 ## Règles de dépendance
 - `game/` n'importe rien d'autre que `game/`.
 - `render/` et `audio/` ne connaissent pas Firebase ni l'état de la partie : on leur passe ce qu'il faut dessiner ou jouer.
-- Seul `firebase/client.js` charge le SDK Firebase.
+- Seul `firebase/client.js` charge le SDK Firebase ; `main.js` passe par `firebase/load.js`, qui renvoie un remplaçant hors ligne si le SDK est introuvable (le solo marche alors sans réseau).
 - `main.js` relie le tout.
 
 ## Publier une nouvelle version
