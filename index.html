@@ -15,20 +15,21 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Russo+One&display=swap">
-  <link rel="stylesheet" href="styles/base.css?v=43">
-  <link rel="stylesheet" href="styles/effects.css?v=43">
-  <link rel="stylesheet" href="styles/layout.css?v=43">
-  <link rel="stylesheet" href="styles/special-mode.css?v=43">
-  <link rel="stylesheet" href="styles/end-screen.css?v=43">
-  <link rel="stylesheet" href="styles/theme-light.css?v=43">
-  <link rel="stylesheet" href="styles/themes.css?v=43">
-  <link rel="stylesheet" href="styles/graphics.css?v=43">
-  <link rel="stylesheet" href="styles/placement.css?v=43">
-  <link rel="stylesheet" href="styles/responsive.css?v=43">
-  <link rel="stylesheet" href="styles/ambience-themes.css?v=43">
-  <link rel="stylesheet" href="styles/splash.css?v=43">
-  <link rel="stylesheet" href="styles/connection.css?v=43">
-  <script type="module" src="src/main.js?v=43"></script>
+  <link rel="stylesheet" href="styles/base.css?v=44">
+  <link rel="stylesheet" href="styles/effects.css?v=44">
+  <link rel="stylesheet" href="styles/layout.css?v=44">
+  <link rel="stylesheet" href="styles/special-mode.css?v=44">
+  <link rel="stylesheet" href="styles/end-screen.css?v=44">
+  <link rel="stylesheet" href="styles/theme-light.css?v=44">
+  <link rel="stylesheet" href="styles/themes.css?v=44">
+  <link rel="stylesheet" href="styles/graphics.css?v=44">
+  <link rel="stylesheet" href="styles/placement.css?v=44">
+  <link rel="stylesheet" href="styles/reactions.css?v=44">
+  <link rel="stylesheet" href="styles/responsive.css?v=44">
+  <link rel="stylesheet" href="styles/ambience-themes.css?v=44">
+  <link rel="stylesheet" href="styles/splash.css?v=44">
+  <link rel="stylesheet" href="styles/connection.css?v=44">
+  <script type="module" src="src/main.js?v=44"></script>
 </head>
 <body>
   <div id="splash" aria-hidden="true">
@@ -140,6 +141,8 @@
           <button id="btn-invite" class="btn primary small" hidden><i data-i="send"></i> Inviter mon adversaire</button>
           <button id="btn-replay" class="btn primary small" hidden><i data-i="replay"></i> Rejouer</button>
         </div>
+        <button id="btn-react" class="hud-btn react" aria-label="Réactions" title="Réactions" hidden><i data-i="chat"></i></button>
+        <div id="react-tray" class="popover react-tray" hidden></div>
         <button id="btn-flag" class="hud-btn flag" aria-label="Abandonner" title="Abandonner" hidden><i data-i="flag"></i></button>
         <button id="btn-settings" class="hud-btn" aria-label="Réglages"><i data-i="settings"></i></button>
         <div id="settings" class="popover" hidden>
@@ -217,6 +220,7 @@
         </div>
       </div>
       <div id="backdrop" class="backdrop" hidden></div>
+      <div id="react-bubble" class="react-bubble" hidden aria-live="polite"></div>
 
       <button id="fab-weapons" class="fab fab-weapons" hidden aria-label="Armes spéciales"><span class="fab-ico"><i data-i="zap"></i></span><span id="weapons-badge" class="badge"></span></button>
       <div id="weapons-panel" class="weapons-panel" hidden>
