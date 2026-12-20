@@ -6,12 +6,12 @@ import {
   getFirestore, doc, collection, addDoc, setDoc, getDoc, getDocs, onSnapshot, query, where, orderBy,
   runTransaction, serverTimestamp, deleteDoc, updateDoc, writeBatch,
 } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
-import { firebaseConfig } from "./firebase-config.js?v=34";
-import * as G from "./game.js?v=34";
-import { sounds, isMuted, setMuted, getVolume, setVolume, unlock } from "./sounds.js?v=34";
-import { NATIONS, nation, shipInfo } from "./nations.js?v=34";
-import { shipSVG } from "./ships.js?v=34";
-import { icon, hydrateIcons } from "./icons.js?v=34";
+import { firebaseConfig } from "./firebase-config.js?v=36";
+import * as G from "./game.js?v=36";
+import { sounds, isMuted, setMuted, getVolume, setVolume, unlock } from "./sounds.js?v=36";
+import { NATIONS, nation, shipInfo } from "./nations.js?v=36";
+import { shipSVG } from "./ships.js?v=36";
+import { icon, hydrateIcons } from "./icons.js?v=36";
 hydrateIcons();
 
 const $ = (id) => document.getElementById(id);
@@ -1554,6 +1554,20 @@ function renderEnemy() {
 
 /** Zones scannées au sonar : cadre 3×3 avec le nombre de cases de navire trouvées. */
 function drawSonar(layerId, list) {
+  // Torpilles ligne / colonne : on garde affiché le trajet balayé (jusqu'au navire touché)
+  for (const s of list) {
+    if ((s.kind !== "line" && s.kind !== "col") || s.result == null) continue;
+    const d = document.createElement("div");
+    const col = s.kind === "col", end = col ? s.y : s.x;
+    d.className = "torp-zone " + (col ? "v " : "h ") + (s.result === "miss" ? "miss" : "hit");
+    if (col) { d.style.gridColumn = `${s.x + 2}`; d.style.gridRow = `2 / ${end + 3}`; }
+    else { d.style.gridRow = `${s.y + 2}`; d.style.gridColumn = `2 / ${end + 3}`; }
+    d.innerHTML = `<span>${col ? "⬇" : "➡"}</span>`;
+    $(layerId).append(d);
+    // les cases balayées restent surlignées sur la grille
+    const board = $(layerId.replace("ships-", "board-"));
+    for (let i = 0; i <= end; i++) board.querySelector(col ? `.cell[data-x="${s.x}"][data-y="${i}"]` : `.cell[data-x="${i}"][data-y="${s.y}"]`)?.classList.add("swept", col ? "sv" : "sh");
+  }
   for (const s of list) {
     if (s.kind !== "sonar" || s.result == null) continue;
     const z = G.zone3(s.x, s.y), xs = z.map((c) => c[0]), ys = z.map((c) => c[1]);
