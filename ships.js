@@ -63,11 +63,31 @@ const DRAW = {
   },
 };
 
-/** SVG d'un navire de `size` cases. */
+let uid = 0;
+/** SVG d'un navire de `size` cases : coque ombrée (relief), vague d'étrave et sillage d'écume. */
 export function shipSVG(kind, size, vertical, color) {
-  const L = size * U;
+  const L = size * U, id = "s" + (++uid);
   const body = (DRAW[kind] || DRAW.frigate)(L, color);
-  const wake = `<path d="M 0 40 Q -2 50 0 60" stroke="#ffffff55" stroke-width="3" fill="none"/>`;
-  if (!vertical) return `<svg viewBox="0 0 ${L} ${U}" preserveAspectRatio="none" aria-hidden="true">${wake}${body}</svg>`;
-  return `<svg viewBox="0 0 ${U} ${L}" preserveAspectRatio="none" aria-hidden="true"><g transform="translate(${U} 0) rotate(90)">${wake}${body}</g></svg>`;
+  const sub = kind === "sub";
+  // relief : lumière en haut, ombre en bas (dégradé sur la largeur du navire)
+  const defs = `<defs>
+    <linearGradient id="${id}g" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff" stop-opacity=".38"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/>
+      <stop offset=".6" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".42"/>
+    </linearGradient>
+    <linearGradient id="${id}w" x1="1" y1="0" x2="0" y2="0">
+      <stop offset="0" stop-color="#fff" stop-opacity=".85"/><stop offset="1" stop-color="#fff" stop-opacity="0"/>
+    </linearGradient>
+  </defs>`;
+  const w = sub ? 44 : 60;
+  // sillage d'écume derrière la poupe + moustaches d'étrave
+  const wake = `<g class="wake"><path d="M 10 ${50 - w / 2 + 6} L -60 ${50 - w / 2 - 10} L -60 ${50 + w / 2 + 10} L 10 ${50 + w / 2 - 6} Z" fill="url(#${id}w)" opacity=".55"/>
+    <path d="M -50 44 Q -25 50 -50 56 M -30 40 Q -8 50 -30 60" stroke="#fff" stroke-width="2.5" fill="none" opacity=".5"/>
+    <path d="M ${L - 16} ${50 - w / 2 + 2} Q ${L - 40} ${50 - w / 2 - 10} ${L - 80} ${50 - w / 2 - 12} M ${L - 16} ${50 + w / 2 - 2} Q ${L - 40} ${50 + w / 2 + 10} ${L - 80} ${50 + w / 2 + 12}" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" opacity=".7"/></g>`;
+  const shine = `<path d="${sub ? `M 14 50 Q 18 29 60 28 L ${L - 50} 28 Q ${L - 4} 32 ${L - 4} 50 Q ${L - 4} 68 ${L - 50} 72 L 60 72 Q 18 71 14 50 Z` : hullPath(kind, L)}" fill="url(#${id}g)"/>`;
+  const inner = `${wake}${body}${shine}`;
+  if (!vertical) return `<svg viewBox="0 0 ${L} ${U}" preserveAspectRatio="none" overflow="visible" aria-hidden="true">${defs}${inner}</svg>`;
+  return `<svg viewBox="0 0 ${U} ${L}" preserveAspectRatio="none" overflow="visible" aria-hidden="true">${defs}<g transform="translate(${U} 0) rotate(90)">${inner}</g></svg>`;
 }
+const HULL = { carrier: [84, 110], cruiser: [62, 95], frigate: [56, 80], patrol: [54, 60] };
+function hullPath(kind, L) { const [w, bow] = HULL[kind] || HULL.frigate; return hull(L, w, bow); }

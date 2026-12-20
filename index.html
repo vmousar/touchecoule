@@ -12,8 +12,11 @@
   <link rel="apple-touch-icon" href="icons/icon-192.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <link rel="stylesheet" href="styles.css?v=36">
-  <script type="module" src="app.js?v=36"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Russo+One&display=swap">
+  <link rel="stylesheet" href="styles.css?v=37">
+  <script type="module" src="app.js?v=37"></script>
 </head>
 <body>
   <header class="topbar">
@@ -37,6 +40,15 @@
 
     <!-- Accueil -->
     <section id="screen-lobby" class="screen" hidden>
+      <div class="hero-banner" aria-hidden="true">
+        <div class="sun"></div>
+        <div class="waves w1"></div>
+        <div class="hero-ship"></div>
+        <div class="waves w2"></div>
+        <div class="hero-ship s2"></div>
+        <div class="waves w3"></div>
+        <div class="hero-text"><p class="hero-title">Touché Coulé</p><p class="hero-sub">Bataille navale · à deux ou contre l'IA</p></div>
+      </div>
       <!-- Reprendre -->
       <div id="resume-card" class="card hero" hidden>
         <h2><i data-i="play"></i> Reprendre</h2>

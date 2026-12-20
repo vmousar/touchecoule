@@ -6,13 +6,15 @@ import {
   getFirestore, doc, collection, addDoc, setDoc, getDoc, getDocs, onSnapshot, query, where, orderBy,
   runTransaction, serverTimestamp, deleteDoc, updateDoc, writeBatch,
 } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
-import { firebaseConfig } from "./firebase-config.js?v=36";
-import * as G from "./game.js?v=36";
-import { sounds, isMuted, setMuted, getVolume, setVolume, unlock } from "./sounds.js?v=36";
-import { NATIONS, nation, shipInfo } from "./nations.js?v=36";
-import { shipSVG } from "./ships.js?v=36";
-import { icon, hydrateIcons } from "./icons.js?v=36";
+import { firebaseConfig } from "./firebase-config.js?v=37";
+import * as G from "./game.js?v=37";
+import { sounds, isMuted, setMuted, getVolume, setVolume, unlock } from "./sounds.js?v=37";
+import { NATIONS, nation, shipInfo } from "./nations.js?v=37";
+import { shipSVG } from "./ships.js?v=37";
+import { icon, hydrateIcons } from "./icons.js?v=37";
 hydrateIcons();
+// Bannière d'accueil : deux navires qui traversent la mer
+document.querySelectorAll(".hero-ship").forEach((el, i) => { el.innerHTML = shipSVG(i ? "frigate" : "carrier", i ? 3 : 5, false, i ? "#8a97a6" : "#6f7f90"); });
 
 const $ = (id) => document.getElementById(id);
 const show = (screen) => document.querySelectorAll(".screen").forEach((s) => (s.hidden = s.id !== screen));
@@ -694,6 +696,11 @@ function torpedo(which, x, y) {
     { transform: `translate(${t.x}px, ${t.y}px) rotate(${angle}deg) scale(1)`, opacity: 1 },
   ], { duration: 600, easing: "cubic-bezier(.5,0,.9,.6)" }).onfinish = () => el.remove();
 }
+function chunks(n, dist) {
+  let h = "";
+  for (let i = 0; i < n; i++) { const a = -Math.PI * Math.random(), d = dist * (.5 + Math.random() * .7); h += `<span class="chunk" style="--dx:${Math.cos(a) * d}px;--dy:${Math.sin(a) * d}px"></span>`; }
+  return h;
+}
 function particles(n, dist) {
   let h = "";
   for (let i = 0; i < n; i++) {
@@ -708,13 +715,13 @@ function impact(which, x, y, result) {
   if (result === "miss") {
     let drops = "";
     for (let i = 0; i < 9; i++) { const a = Math.PI + (Math.PI * i) / 8, d = t.size * (.8 + Math.random() * .7); drops += `<span class="drop" style="--dx:${Math.cos(a) * d}px;--dy:${Math.sin(a) * d * .6}px"></span>`; }
-    const el = spawn(which, "splash", t.x, t.y, `<span class="wave"></span><span class="wave"></span><span class="wave"></span><span class="column"></span>${drops}`);
+    const el = spawn(which, "splash", t.x, t.y, `<span class="mist"></span><span class="wave"></span><span class="wave"></span><span class="wave"></span><span class="column"></span>${drops}`);
     setTimeout(() => el.remove(), 1400);
   } else {
     const big = result === "sunk";
     const el = spawn(which, "boom" + (big ? " big" : ""), t.x, t.y,
-      `<span class="flash"></span><span class="ring"></span><span class="smoke"></span>${particles(big ? 18 : 10, t.size * (big ? 2.6 : 1.6))}`);
-    setTimeout(() => el.remove(), 1800);
+      `<span class="flash"></span><span class="core"></span><span class="shock"></span><span class="ring"></span><span class="plume"></span><span class="plume"></span><span class="plume"></span>${particles(big ? 18 : 10, t.size * (big ? 2.6 : 1.6))}${chunks(big ? 10 : 6, t.size * (big ? 2.2 : 1.4))}`);
+    setTimeout(() => el.remove(), 2600);
     // Secousse sur la grille et les navires seulement : le calque et la bulle restent immobiles
     for (const el of [$("board-" + which), $("ships-" + which)]) { el.classList.remove("shake"); void el.offsetWidth; el.classList.add("shake"); }
     if (big && navigator.vibrate) navigator.vibrate([60, 40, 120]);

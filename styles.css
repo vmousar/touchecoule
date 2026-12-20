@@ -562,3 +562,86 @@ html.light .hud-btn.flag .ic path[fill] { fill: #fff; }
 .torp-zone span { font-size: .75rem; font-weight: 800; color: #7a4a00; background: #fff3d6dd; border-radius: 6px; padding: 0 4px; line-height: 1.3; }
 .board .cell.swept { box-shadow: inset 0 0 0 2px #ffb300, 0 0 8px #ffb30088 !important; z-index: 2; }
 .board .cell.swept.miss { background-color: #ffe7a8 !important; }
+
+/* =====================================================================
+   Graphisme « jeu » : eau animée, navires en relief, effets, typo, transitions
+   ===================================================================== */
+/* Typo de jeu (Russo One), repli système si hors ligne */
+.topbar h1, h2, h3, .status, .big-btn b, .end-title, .versus, .btn.primary, .hero-title { font-family: "Russo One", var(--font); letter-spacing: .02em; font-weight: 400; }
+.board .lbl { font-family: "Russo One", var(--font); font-weight: 400; }
+
+/* Eau animée : reflets qui ondulent par-dessus les cases (les couleurs des cases ne changent pas) */
+.board-stage { position: relative; isolation: isolate; }
+.board-stage::before { content: ""; position: absolute; inset: 0; z-index: 3; pointer-events: none; border-radius: 10px;
+  background:
+    radial-gradient(ellipse 22% 8% at 20% 30%, #ffffff40, #fff0 70%),
+    radial-gradient(ellipse 18% 6% at 70% 60%, #ffffff33, #fff0 70%),
+    radial-gradient(ellipse 25% 7% at 45% 85%, #ffffff2a, #fff0 70%),
+    radial-gradient(ellipse 15% 5% at 85% 15%, #ffffff30, #fff0 70%);
+  background-size: 200% 200%; mix-blend-mode: soft-light; animation: caustics 9s ease-in-out infinite alternate; }
+.board-stage::after { content: ""; position: absolute; inset: 0; z-index: 3; pointer-events: none;
+  background: repeating-linear-gradient(115deg, #fff0 0 18px, #ffffff14 22px, #fff0 30px);
+  background-size: 200% 100%; mix-blend-mode: overlay; animation: ripple 14s linear infinite; opacity: .7; }
+@keyframes caustics { 0% { background-position: 0% 0%; } 100% { background-position: 100% 100%; } }
+@keyframes ripple { to { background-position: -200% 0; } }
+
+/* Navires : ombre portée douce, léger tangage sur ma flotte */
+.ship-svg { filter: drop-shadow(0 4px 4px #0008) drop-shadow(0 0 1px #0006); z-index: 4; }
+.ship-svg svg { overflow: visible; }
+.ship-svg .wake { animation: wake 2.4s ease-in-out infinite; }
+.ship-svg.sunk .wake, .ship-svg.ghost .wake { display: none; }
+@keyframes wake { 50% { opacity: .55; } }
+.mine + .ships .ship-svg:not(.sunk) svg, #ships-me .ship-svg:not(.sunk) svg { animation: bob 3.2s ease-in-out infinite; }
+#ships-me .ship-svg:nth-child(2n) svg { animation-delay: -1.1s; }
+#ships-me .ship-svg:nth-child(3n) svg { animation-delay: -2s; }
+@keyframes bob { 50% { transform: translateY(1px) rotate(.4deg); } }
+
+/* Cases touchées : le feu crépite */
+.enemy .cell.hit:not(.sunk) { animation: burn 1.1s ease-in-out infinite alternate; }
+@keyframes burn { from { filter: brightness(1); } to { filter: brightness(1.18) saturate(1.2); } }
+
+/* Explosions plus riches : boule de feu, onde de choc, débris, fumée qui monte */
+.boom .core { position: absolute; left: -22px; top: -22px; width: 44px; height: 44px; border-radius: 50%;
+  background: radial-gradient(circle at 45% 40%, #fff 0%, #fff6c2 20%, #ffb13d 45%, #e8401c 70%, #e8401c00 75%); animation: fireball .9s ease-out forwards; }
+.boom .shock { position: absolute; left: -14px; top: -14px; width: 28px; height: 28px; border-radius: 50%; border: 2px solid #fff8; animation: ring .5s ease-out forwards; }
+.boom .chunk { position: absolute; width: 5px; height: 3px; margin: -2px; background: #3a2a22; border-radius: 1px; animation: chunk 1s cubic-bezier(.2,.7,.4,1) forwards; }
+.boom .plume { position: absolute; left: -14px; top: -14px; width: 28px; height: 28px; border-radius: 50%; opacity: 0;
+  background: radial-gradient(circle, #6b6f78cc 0%, #4a4e5600 70%); animation: plume 2.2s ease-out forwards; }
+.boom .plume:nth-of-type(2) { animation-delay: .25s; left: -6px; }
+.boom .plume:nth-of-type(3) { animation-delay: .5s; left: -20px; }
+.boom.big .core { left: -38px; top: -38px; width: 76px; height: 76px; }
+@keyframes fireball { 0% { transform: scale(.1); opacity: 1; } 35% { transform: scale(1.15); opacity: 1; } 100% { transform: scale(1.6) translateY(-10px); opacity: 0; } }
+@keyframes chunk { 0% { transform: translate(0, 0) rotate(0); opacity: 1; } 100% { transform: translate(var(--dx), calc(var(--dy) + 14px)) rotate(540deg); opacity: 0; } }
+@keyframes plume { 0% { opacity: 0; transform: scale(.4); } 20% { opacity: .85; } 100% { opacity: 0; transform: translateY(-46px) scale(2.6); } }
+/* Gerbe d'eau : colonne plus haute, brume */
+.splash .mist { position: absolute; left: -22px; top: -22px; width: 44px; height: 44px; border-radius: 50%; background: radial-gradient(circle, #ffffffaa 0%, #ffffff00 65%); animation: mist 1.1s ease-out forwards; }
+@keyframes mist { 0% { opacity: .9; transform: scale(.3); } 100% { opacity: 0; transform: scale(1.8) translateY(-8px); } }
+@keyframes column { 0% { height: 0; opacity: 1; } 45% { height: 46px; opacity: 1; } 100% { height: 12px; opacity: 0; } }
+
+/* Transitions d'écran */
+.screen:not([hidden]) { animation: screenIn .38s cubic-bezier(.2,.8,.2,1); }
+@keyframes screenIn { from { opacity: 0; transform: translateY(14px) scale(.99); } to { opacity: 1; transform: none; } }
+.card, .resume-btn, .big-btn { transition: transform .15s, box-shadow .2s; }
+.big-btn:active, .resume-btn:active { transform: scale(.97); }
+
+/* Bannière d'accueil animée */
+.hero-banner { position: relative; height: 150px; margin: 0 0 12px; border-radius: 18px; overflow: hidden;
+  background: linear-gradient(180deg, #0b2f55 0%, #12507f 45%, #0b6a8e 46%, #0a4a6e 100%); box-shadow: 0 10px 30px #0007; border: 1px solid #ffffff22; }
+html.light .hero-banner { background: linear-gradient(180deg, #8ec9f0 0%, #cfe9fa 45%, #2a8fc4 46%, #1d6e9e 100%); border-color: #a9c6dc; box-shadow: 0 8px 24px #2a3f5533; }
+.hero-banner .sun { position: absolute; right: 26px; top: 16px; width: 38px; height: 38px; border-radius: 50%; background: radial-gradient(circle, #fff6d0, #ffd56b 60%, #ffd56b00 72%); }
+html:not(.light) .hero-banner .sun { background: radial-gradient(circle, #f4f7ff, #c9d8ff 55%, #c9d8ff00 72%); width: 30px; height: 30px; }
+.hero-banner .waves { position: absolute; left: 0; right: 0; height: 40px; background-repeat: repeat-x; animation: waves 7s linear infinite; }
+.hero-banner .w1 { bottom: 46px; opacity: .5; background-image: radial-gradient(ellipse 30px 7px at 30px 0, #ffffff55 60%, #fff0 62%); background-size: 60px 14px; }
+.hero-banner .w2 { bottom: 18px; opacity: .45; animation-duration: 11s; animation-direction: reverse; background-image: radial-gradient(ellipse 40px 9px at 40px 0, #ffffff44 60%, #fff0 62%); background-size: 80px 18px; }
+.hero-banner .w3 { bottom: -12px; opacity: .35; animation-duration: 5s; background-image: radial-gradient(ellipse 50px 10px at 50px 0, #ffffff44 60%, #fff0 62%); background-size: 100px 20px; }
+@keyframes waves { to { background-position: -400px 0; } }
+.hero-banner .hero-ship { position: absolute; bottom: 44px; height: 30px; width: 150px; left: -160px; animation: sail 22s linear infinite; filter: drop-shadow(0 3px 2px #0006); }
+.hero-banner .hero-ship svg { width: 100%; height: 100%; }
+.hero-banner .hero-ship.s2 { bottom: 22px; height: 22px; width: 90px; animation-duration: 15s; animation-delay: -7s; }
+@keyframes sail { 0% { transform: translateX(0) rotate(0); } 25% { transform: translateX(calc(25vw + 60px)) rotate(.6deg); } 50% { transform: translateX(calc(50vw + 120px)) rotate(-.4deg); } 100% { transform: translateX(calc(100vw + 330px)); } }
+.hero-banner .hero-text { position: absolute; left: 18px; top: 16px; color: #fff; text-shadow: 0 2px 8px #0008; }
+.hero-title { margin: 0; font-size: 1.9rem; line-height: 1; }
+.hero-sub { margin: 4px 0 0; font-size: .85rem; opacity: .9; }
+@media (prefers-reduced-motion: reduce) {
+  .board-stage::before, .board-stage::after, .hero-banner *, #ships-me .ship-svg svg, .ship-svg .wake, .enemy .cell.hit, .screen:not([hidden]) { animation: none !important; }
+}
