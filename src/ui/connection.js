@@ -1,6 +1,6 @@
-// Indicateur de connexion : point dans la barre du haut + bandeau quand le réseau coupe.
+// Indicateur de connexion : point dans la barre du haut (vert / orange / rouge), sans bandeau.
 // Ne connaît pas Firebase : main.js lui transmet les métadonnées des écoutes Firestore (report).
-import { $, toast } from "./dom.js?v=46";
+import { $, toast } from "./dom.js?v=47";
 
 const LABELS = {
   online: "Connecté",
@@ -8,7 +8,7 @@ const LABELS = {
   offline: "Hors ligne",
 };
 let state = "online", visible = false, inDuo = false, meta = { fromCache: false, hasPendingWrites: false };
-let pendingSince = 0, lostAt = 0, timer = null, onBack = () => {};
+let pendingSince = 0, timer = null, onBack = () => {};
 
 function compute() {
   if (!navigator.onLine) return "offline";
@@ -20,26 +20,13 @@ function compute() {
 function render() {
   const next = visible ? compute() : "online";
   if (next !== state) {
-    if (next !== "online" && state === "online") lostAt = Date.now();
-    if (next === "online" && state !== "online") {
-      if (Date.now() - lostAt > 2500) toast("Connexion rétablie, la partie reprend");
-      onBack();
-    }
+    if (next === "online" && state !== "online") onBack();
     state = next;
   }
   const dot = $("conn-dot");
   dot.hidden = !visible;
   dot.dataset.state = state;
   dot.title = dot.ariaLabel = `Connexion : ${LABELS[state]}`;
-  const bar = $("conn-banner");
-  // petit délai pour l'orange : évite le clignotement au démarrage
-  const show = visible && (state === "offline" || (state === "sync" && Date.now() - lostAt > 2500));
-  bar.hidden = !show;
-  bar.dataset.state = state;
-  if (show) bar.textContent = state === "offline"
-    ? (inDuo ? "Hors ligne : la partie reprendra toute seule dès que le réseau revient." : "Hors ligne : tu peux quand même jouer contre l'ordinateur.")
-    : "Connexion perdue, reconnexion en cours…";
-  document.body.classList.toggle("conn-lost", show);
 }
 
 /** Démarre la surveillance. back() est appelé quand la connexion revient. */

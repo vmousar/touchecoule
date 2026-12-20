@@ -1,21 +1,21 @@
 // Contrôleur de l'application : connexion, accueil, parties à deux (Firestore), partie contre l'IA,
 // mise en place de la flotte, armes spéciales. Il relie la logique (game/), le rendu (render/),
 // le son (audio/) et les données (firebase/).
-import { loadFirebase } from "./firebase/load.js?v=46";
-import * as G from "./game/index.js?v=46";
-import { sounds, unlock } from "./audio/sounds.js?v=46";
-import { NATIONS, nation, shipInfo } from "./data/nations.js?v=46";
-import { shipSVG } from "./render/ships.js?v=46";
-import { icon, hydrateIcons } from "./ui/icons.js?v=46";
-import { $, show, toast } from "./ui/dom.js?v=46";
-import "./ui/pwa.js?v=46";
-import "./ui/settings.js?v=46";
-import { grid, drawShips, drawSonar, miniGrid, sinkingAt, SINK_MS } from "./render/board.js?v=46";
-import { shotPopup, impact, torpedo, lineTorpedo, sonarPing, reduceMotion } from "./render/effects.js?v=46";
-import { hideSplash } from "./ui/splash.js?v=46";
-import { MEDAL } from "./render/medal.js?v=46";
-import { initConnection, report as reportConn, setConnVisible, setDuo, isOffline } from "./ui/connection.js?v=46";
-import { initReactions, setReactionsAvailable, showReaction } from "./ui/reactions.js?v=46";
+import { loadFirebase } from "./firebase/load.js?v=47";
+import * as G from "./game/index.js?v=47";
+import { sounds, unlock } from "./audio/sounds.js?v=47";
+import { NATIONS, nation, shipInfo } from "./data/nations.js?v=47";
+import { shipSVG } from "./render/ships.js?v=47";
+import { icon, hydrateIcons } from "./ui/icons.js?v=47";
+import { $, show, toast } from "./ui/dom.js?v=47";
+import "./ui/pwa.js?v=47";
+import "./ui/settings.js?v=47";
+import { grid, drawShips, drawSonar, miniGrid, sinkingAt, SINK_MS } from "./render/board.js?v=47";
+import { shotPopup, impact, torpedo, lineTorpedo, sonarPing, reduceMotion } from "./render/effects.js?v=47";
+import { hideSplash } from "./ui/splash.js?v=47";
+import { MEDAL } from "./render/medal.js?v=47";
+import { initConnection, report as reportConn, setConnVisible, setDuo, isOffline } from "./ui/connection.js?v=47";
+import { initReactions, setReactionsAvailable, showReaction } from "./ui/reactions.js?v=47";
 const FB = await loadFirebase();
 const {
   auth, db, provider, firebaseReady,

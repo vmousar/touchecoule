@@ -1,7 +1,7 @@
 // Réactions rapides en partie à deux : un plateau d'emojis et de petites phrases,
 // et une bulle qui s'affiche brièvement sans bloquer les appuis sur la grille.
 // Ce module ne connaît pas Firebase : main.js lui passe la fonction d'envoi.
-import { $ } from "./dom.js?v=46";
+import { $ } from "./dom.js?v=47";
 
 export const REACTIONS = [
   "👍", "😂", "😮", "😱", "😡", "🔥", "💥", "🎯",

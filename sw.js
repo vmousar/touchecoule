@@ -1,6 +1,6 @@
 // Service worker : l'app s'ouvre même sans réseau, et la partie contre l'ordinateur se joue hors ligne
 // (les parties à deux, elles, ont besoin d'Internet).
-const VERSION = "tc-v46";
+const VERSION = "tc-v47";
 const SHELL = [
   "./", "index.html", "manifest.webmanifest",
   "styles/base.css", "styles/effects.css", "styles/layout.css", "styles/special-mode.css", "styles/end-screen.css",
