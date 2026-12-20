@@ -1,10 +1,10 @@
 // Service worker : l'app s'ouvre même sans réseau (le jeu en ligne, lui, a besoin d'Internet).
-const VERSION = "tc-v42";
+const VERSION = "tc-v43";
 const SHELL = [
   "./", "index.html", "manifest.webmanifest",
   "styles/base.css", "styles/effects.css", "styles/layout.css", "styles/special-mode.css", "styles/end-screen.css",
   "styles/theme-light.css", "styles/themes.css", "styles/graphics.css", "styles/placement.css", "styles/responsive.css", "styles/ambience-themes.css",
-  "src/main.js", "src/ui/dom.js", "src/ui/pwa.js", "src/ui/settings.js", "src/ui/icons.js", "src/ui/splash.js", "styles/splash.css", "assets/icons/icon.svg", "assets/icons/apple-touch-icon.png",
+  "src/main.js", "src/ui/dom.js", "src/ui/pwa.js", "src/ui/settings.js", "src/ui/icons.js", "src/ui/splash.js", "src/ui/connection.js", "styles/connection.css", "styles/splash.css", "assets/icons/icon.svg", "assets/icons/apple-touch-icon.png",
   "src/game/index.js", "src/game/rules.js", "src/game/ai.js", "src/game/weapons.js", "src/game/marks.js", "src/game/voice.js",
   "src/render/board.js", "src/render/effects.js", "src/render/ships.js", "src/render/medal.js", "src/render/flags.js",
   "src/audio/sounds.js", "src/data/nations.js", "src/firebase/client.js", "src/firebase/config.js",

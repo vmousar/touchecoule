@@ -1,0 +1,11 @@
+/* Indicateur de connexion : point dans la barre du haut + bandeau sous la barre quand le réseau coupe. */
+.conn-dot { width: 28px; height: 28px; display: grid; place-items: center; background: none; border: 0; padding: 0; cursor: pointer; }
+.conn-dot span { width: 10px; height: 10px; border-radius: 50%; background: #2ecc71; box-shadow: 0 0 0 3px #2ecc7133; transition: background .3s, box-shadow .3s; }
+.conn-dot[data-state="sync"] span { background: #f5a623; box-shadow: 0 0 0 3px #f5a62333; animation: conn-pulse 1.2s ease-in-out infinite; }
+.conn-dot[data-state="offline"] span { background: #e74c3c; box-shadow: 0 0 0 3px #e74c3c33; }
+@keyframes conn-pulse { 50% { opacity: .35; } }
+
+.conn-banner { position: sticky; top: calc(48px + env(safe-area-inset-top)); z-index: 19; margin: 0; padding: 7px 14px; text-align: center;
+  font-size: 13px; font-weight: 600; color: #fff; background: #c0392bee; backdrop-filter: blur(6px); }
+.conn-banner[data-state="sync"] { background: #d68910ee; }
+@media (prefers-reduced-motion: reduce) { .conn-dot[data-state="sync"] span { animation: none; } }

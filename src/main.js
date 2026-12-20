@@ -6,19 +6,20 @@ import {
   signInAnonymously, updateProfile, signInWithPopup, signInWithRedirect, getRedirectResult, onAuthStateChanged, signOut,
   doc, collection, addDoc, setDoc, getDoc, getDocs, onSnapshot, query, where, orderBy,
   runTransaction, serverTimestamp, deleteDoc, updateDoc, writeBatch,
-} from "./firebase/client.js?v=42";
-import * as G from "./game/index.js?v=42";
-import { sounds, unlock } from "./audio/sounds.js?v=42";
-import { NATIONS, nation, shipInfo } from "./data/nations.js?v=42";
-import { shipSVG } from "./render/ships.js?v=42";
-import { icon, hydrateIcons } from "./ui/icons.js?v=42";
-import { $, show, toast } from "./ui/dom.js?v=42";
-import "./ui/pwa.js?v=42";
-import "./ui/settings.js?v=42";
-import { grid, drawShips, drawSonar, miniGrid, sinkingAt, SINK_MS } from "./render/board.js?v=42";
-import { shotPopup, impact, torpedo, lineTorpedo, sonarPing, reduceMotion } from "./render/effects.js?v=42";
-import { hideSplash } from "./ui/splash.js?v=42";
-import { MEDAL } from "./render/medal.js?v=42";
+} from "./firebase/client.js?v=43";
+import * as G from "./game/index.js?v=43";
+import { sounds, unlock } from "./audio/sounds.js?v=43";
+import { NATIONS, nation, shipInfo } from "./data/nations.js?v=43";
+import { shipSVG } from "./render/ships.js?v=43";
+import { icon, hydrateIcons } from "./ui/icons.js?v=43";
+import { $, show, toast } from "./ui/dom.js?v=43";
+import "./ui/pwa.js?v=43";
+import "./ui/settings.js?v=43";
+import { grid, drawShips, drawSonar, miniGrid, sinkingAt, SINK_MS } from "./render/board.js?v=43";
+import { shotPopup, impact, torpedo, lineTorpedo, sonarPing, reduceMotion } from "./render/effects.js?v=43";
+import { hideSplash } from "./ui/splash.js?v=43";
+import { MEDAL } from "./render/medal.js?v=43";
+import { initConnection, report as reportConn, setConnVisible, setDuo, isOffline } from "./ui/connection.js?v=43";
 hydrateIcons();
 // Bannière d'accueil : deux navires qui traversent la mer
 document.querySelectorAll(".hero-ship").forEach((el, i) => { el.innerHTML = shipSVG(i ? "frigate" : "carrier", i ? 3 : 5, false, i ? "#8a97a6" : "#6f7f90"); });
@@ -75,7 +76,7 @@ $("btn-logout2").onclick = () => $("btn-logout").onclick();
 $("btn-logout").onclick = () => { setMenu(false); leaveGame(); history.pushState({}, "", location.pathname); signOut(auth); };
 
 let me = null;
-let unsubList = null;
+let unsubList = null, unsubConn = null;
 const GUEST = { uid: "moi", displayName: "Toi", photoURL: "", guest: true };
 let autoOpen = true; // à l'ouverture : on file directement sur la grille ennemie
 onAuthStateChanged(auth, async (user) => {
@@ -105,8 +106,9 @@ onAuthStateChanged(auth, async (user) => {
   if (user?.photoURL) $("me-photo").src = $("menu-photo").src = user.photoURL;
   $("menu-name").textContent = guest ? "Invité" : me.displayName || "Joueur";
   $("hello").textContent = `Bonjour ${firstName(me.displayName)} !`;
+  setConnVisible(!guest);
   if (guest) {
-    unsubList?.(); unsubList = null;
+    unsubList?.(); unsubList = null; unsubConn?.(); unsubConn = null;
     const pending = new URLSearchParams(location.search).get("partie");
     if (pending) { show("screen-lobby"); renderGameList(); askPseudo(`Pour rejoindre la partie ${pending.length <= 6 ? pending : ""}, choisis un pseudo (ou connecte-toi avec Google).`); return; }
     if (!gameId) { loadSolo() ? goHome() : quickSolo(); }
@@ -145,7 +147,10 @@ function nationOf(uid) {
 // ---------- Accueil ----------
 let onlineGames = [];
 function watchMyGames() {
-  unsubList?.();
+  unsubList?.(); unsubConn?.();
+  // Même requête, écoutée aussi pour ses métadonnées : sait si les données viennent du serveur (connecté) ou du cache.
+  unsubConn = onSnapshot(query(collection(db, "games"), where("players", "array-contains", me.uid)), { includeMetadataChanges: true },
+    (s) => reportConn(s.metadata), () => {});
   unsubList = onSnapshot(query(collection(db, "games"), where("players", "array-contains", me.uid)), async (snap) => {
     onlineGames = snap.docs.map((d) => ({ id: d.id, ...d.data() }))
       .sort((a, b) => (b.updatedAt?.toMillis?.() ?? 0) - (a.updatedAt?.toMillis?.() ?? 0));
@@ -187,6 +192,16 @@ function syncBackground() {
     }).catch(() => {});
   }
 }
+/** Connexion revenue : on relance ce qui a pu échouer pendant la coupure. */
+function onReconnect() {
+  if (!me || me.guest) return;
+  for (const [id, b] of bg) if (!b.unsub) bg.delete(id); // chargement de flotte raté hors ligne : on réessaie
+  for (const [id, b] of bg) { b.resolving.clear(); if (b.fleet) resolveIncoming(id, b.fleet, b.shots, b.resolving); }
+  syncBackground();
+  if (gameId && !solo) { resolving.clear(); resolvePending(); }
+}
+initConnection(onReconnect);
+
 function notifyTurns() {
   syncBackground();
   const waiting = onlineGames.filter((g) => g.id !== gameId && needsMe(g));
@@ -402,6 +417,7 @@ let lastStatus = null, lastTurn = null, prevJam = null;
 function leaveGame() {
   hideEnd?.();
   unsubGame?.(); unsubShots?.(); unsubGame = unsubShots = null;
+  setDuo(false);
   document.body.classList.remove("placing");
   setTimeout(() => { if (me && !me.guest) notifyTurns(); });
   clearTimeout(cpuTimer); solo = null;
@@ -435,6 +451,7 @@ async function openGame(id, push = true) {
   if (b?.exists()) myFleet = G.decodeFleet(b.data().ships);
   if (gameId !== id) return;
 
+  setDuo(true);
   unsubGame = onSnapshot(ref, (s) => { if (!s.exists()) { toast("Partie supprimée"); $("btn-back").onclick(); return; } onGame(s.data()); });
   unsubShots = onSnapshot(query(collection(db, "games", id, "shots"), orderBy("createdAt")), onShots);
 }
@@ -775,6 +792,7 @@ async function fire(x, y) {
     if (done.has(G.key(x, y))) { sounds.invalid(); toast(`Tu as déjà tiré en ${G.label(x, y)}`); return; }
     group = [{ kind: "shot", x, y }];
   }
+  if (!solo && isOffline()) { sounds.invalid(); toast("Pas de réseau : attends la reconnexion pour tirer."); return; }
   setArmed(null);
   const patch = wid ? useWeaponPatch(me.uid, wid) : null;
   launchFx("enemy", group);
