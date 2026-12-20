@@ -1,8 +1,8 @@
 // Parties classées : chrono par tour, signe de vie des joueurs et victoire si l'adversaire
 // dépasse son temps ou ne donne plus signe de vie pendant 60 s (comme sur Chess.com).
-import { ctx, serverNow, syncClock } from "./context.js?v=47";
-import { $, toast } from "../ui/dom.js?v=47";
-import { LIMITS } from "../game/index.js?v=47";
+import { ctx, serverNow, syncClock } from "./context.js?v=48";
+import { $, toast } from "../ui/dom.js?v=48";
+import { LIMITS } from "../game/index.js?v=48";
 
 const GONE_AFTER = 12e3;   // pas de signe de vie depuis 12 s : on affiche le compte à rebours
 const BEAT_EVERY = 8e3;    // signe de vie toutes les 8 s

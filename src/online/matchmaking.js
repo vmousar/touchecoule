@@ -2,11 +2,11 @@
 // Chacun dépose dans la file sa partie en attente ; on rejoint de préférence quelqu'un d'arrivé
 // avant soi (jamais deux joueurs qui s'attendent mutuellement). L'écart de points accepté
 // s'élargit avec l'attente ; après 60 s, on propose de jouer contre l'IA.
-import { ctx, serverNow, syncClock } from "./context.js?v=47";
-import { ensureProfile, getProfile } from "./profile.js?v=47";
-import { $, toast } from "../ui/dom.js?v=47";
-import { matchWindow } from "../game/index.js?v=47";
-import { sounds } from "../audio/sounds.js?v=47";
+import { ctx, serverNow, syncClock } from "./context.js?v=48";
+import { ensureProfile, getProfile } from "./profile.js?v=48";
+import { $, toast } from "../ui/dom.js?v=48";
+import { matchWindow } from "../game/index.js?v=48";
+import { sounds } from "../audio/sounds.js?v=48";
 
 const STEP_MS = 4000, FRESH_MS = 25e3, AI_AFTER = 60;
 let s = null; // recherche en cours

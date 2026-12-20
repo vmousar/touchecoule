@@ -1,9 +1,9 @@
 // Points des parties classées (Elo). Au début de la partie, chaque joueur s'inscrit une défaite
 // provisoire ; s'il gagne, elle devient une victoire. Abandon, déconnexion ou appli fermée : la défaite reste.
 // Les règles Firestore vérifient chaque calcul (voir firestore.rules).
-import { ctx } from "./context.js?v=47";
-import { getProfile } from "./profile.js?v=47";
-import { lossPoints, gainPoints, K } from "../game/index.js?v=47";
+import { ctx } from "./context.js?v=48";
+import { getProfile } from "./profile.js?v=48";
+import { lossPoints, gainPoints, K } from "../game/index.js?v=48";
 
 const busy = new Set();
 const doneKey = (uid) => "tc-rated-" + uid;

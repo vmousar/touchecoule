@@ -1,10 +1,10 @@
 // Écran « Classement & amis » : mon profil public, top 50 (mondial ou entre amis), ma position,
 // liste d'amis avec présence, demandes et défis.
-import { ctx } from "./context.js?v=47";
-import { ensureProfile, getProfile, onProfile, renameProfile } from "./profile.js?v=47";
-import { onFriends, friends, findPlayers, requestFriend, acceptFriend, removeFriend, challengeFriend, acceptChallenge, declineChallenge, liveChallenge, presenceOf, profilesOf, pendingCount } from "./friends.js?v=47";
-import { startSearch } from "./matchmaking.js?v=47";
-import { $, show, toast } from "../ui/dom.js?v=47";
+import { ctx } from "./context.js?v=48";
+import { ensureProfile, getProfile, onProfile, renameProfile } from "./profile.js?v=48";
+import { onFriends, friends, findPlayers, requestFriend, acceptFriend, removeFriend, challengeFriend, acceptChallenge, declineChallenge, liveChallenge, presenceOf, profilesOf, pendingCount } from "./friends.js?v=48";
+import { startSearch } from "./matchmaking.js?v=48";
+import { $, show, toast } from "../ui/dom.js?v=48";
 
 let tab = "classement", scope = "world", open = false;
 const ONLINE_MS = 3 * 60e3;

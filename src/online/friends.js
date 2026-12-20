@@ -1,9 +1,9 @@
 // Amis : demandes (par code ami ou pseudo), acceptation, présence « en ligne », défis.
 // Chaque joueur a sa liste players/{uid}/friends ; une demande s'écrit des deux côtés.
-import { ctx } from "./context.js?v=47";
-import { getProfile, ensureProfile } from "./profile.js?v=47";
-import { toast } from "../ui/dom.js?v=47";
-import { sounds } from "../audio/sounds.js?v=47";
+import { ctx } from "./context.js?v=48";
+import { getProfile, ensureProfile } from "./profile.js?v=48";
+import { toast } from "../ui/dom.js?v=48";
+import { sounds } from "../audio/sounds.js?v=48";
 
 let list = [], unsub = null, firstLoad = true;
 const listeners = new Set();

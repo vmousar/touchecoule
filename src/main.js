@@ -1,28 +1,28 @@
 // Contrôleur de l'application : connexion, accueil, parties à deux (Firestore), partie contre l'IA,
 // mise en place de la flotte, armes spéciales. Il relie la logique (game/), le rendu (render/),
 // le son (audio/) et les données (firebase/).
-import { loadFirebase } from "./firebase/load.js?v=47";
-import * as G from "./game/index.js?v=47";
-import { sounds, unlock } from "./audio/sounds.js?v=47";
-import { NATIONS, nation, shipInfo } from "./data/nations.js?v=47";
-import { shipSVG } from "./render/ships.js?v=47";
-import { icon, hydrateIcons } from "./ui/icons.js?v=47";
-import { $, show, toast } from "./ui/dom.js?v=47";
-import "./ui/pwa.js?v=47";
-import "./ui/settings.js?v=47";
-import { grid, drawShips, drawSonar, miniGrid, sinkingAt, SINK_MS } from "./render/board.js?v=47";
-import { shotPopup, impact, torpedo, lineTorpedo, sonarPing, reduceMotion } from "./render/effects.js?v=47";
-import { hideSplash } from "./ui/splash.js?v=47";
-import { MEDAL } from "./render/medal.js?v=47";
-import { initConnection, report as reportConn, setConnVisible, setDuo, isOffline } from "./ui/connection.js?v=47";
-import { initReactions, setReactionsAvailable, showReaction } from "./ui/reactions.js?v=47";
-import { setContext } from "./online/context.js?v=47";
-import { watchProfile, getProfile, onProfile } from "./online/profile.js?v=47";
-import { syncRatings, pointsFor, isRanked } from "./online/rating.js?v=47";
-import { startSearch, isSearching } from "./online/matchmaking.js?v=47";
-import { updateClock, stopClock, setActiveGames } from "./online/clock.js?v=47";
-import { watchFriends } from "./online/friends.js?v=47";
-import { openLeague } from "./online/league.js?v=47";
+import { loadFirebase } from "./firebase/load.js?v=48";
+import * as G from "./game/index.js?v=48";
+import { sounds, unlock } from "./audio/sounds.js?v=48";
+import { NATIONS, nation, shipInfo } from "./data/nations.js?v=48";
+import { shipSVG } from "./render/ships.js?v=48";
+import { icon, hydrateIcons } from "./ui/icons.js?v=48";
+import { $, show, toast } from "./ui/dom.js?v=48";
+import "./ui/pwa.js?v=48";
+import "./ui/settings.js?v=48";
+import { grid, drawShips, drawSonar, miniGrid, sinkingAt, SINK_MS } from "./render/board.js?v=48";
+import { shotPopup, impact, torpedo, lineTorpedo, sonarPing, reduceMotion } from "./render/effects.js?v=48";
+import { hideSplash } from "./ui/splash.js?v=48";
+import { MEDAL } from "./render/medal.js?v=48";
+import { initConnection, report as reportConn, setConnVisible, setDuo, isOffline } from "./ui/connection.js?v=48";
+import { initReactions, setReactionsAvailable, showReaction } from "./ui/reactions.js?v=48";
+import { setContext } from "./online/context.js?v=48";
+import { watchProfile, getProfile, onProfile } from "./online/profile.js?v=48";
+import { syncRatings, pointsFor, isRanked } from "./online/rating.js?v=48";
+import { startSearch, isSearching } from "./online/matchmaking.js?v=48";
+import { updateClock, stopClock, setActiveGames } from "./online/clock.js?v=48";
+import { watchFriends } from "./online/friends.js?v=48";
+import { openLeague } from "./online/league.js?v=48";
 const FB = await loadFirebase();
 const {
   auth, db, provider, firebaseReady,
