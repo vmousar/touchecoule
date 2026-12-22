@@ -2,39 +2,184 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     function signedIn() { return request.auth != null; }
+    function me() { return request.auth.uid; }
     function game(id) { return get(/databases/$(database)/documents/games/$(id)).data; }
-    function isPlayer(id) { return signedIn() && request.auth.uid in game(id).players; }
+    function isPlayer(id) { return signedIn() && me() in game(id).players; }
+    function profilePath(uid) { return /databases/$(database)/documents/players/$(uid); }
+    function friendPath(owner, other) { return /databases/$(database)/documents/players/$(owner)/friends/$(other); }
+    function validName(n) { return n is string && n.size() >= 2 && n.size() <= 20; }
+    function other(players, uid) { return players[0] == uid ? players[1] : players[0]; }
+    // Un horodatage modifié doit être l'heure du serveur (pas celle du téléphone)
+    function nowIfChanged(before, after, key) {
+      return !(key in after) || (key in before && after[key] == before[key]) || after[key] == request.time;
+    }
 
-    // Sauvegarde personnelle (partie contre l'ordi) : seul le propriétaire y a accès
-    match /users/{uid}/{document=**} {
-      allow read, write: if signedIn() && request.auth.uid == uid;
+    // ---------- Contrôles de forme ----------
+    // Sans eux, n'importe quel compte pourrait remplir la base : chaque champ a un type et une taille maximum,
+    // et un champ inconnu est refusé. Ce qui n'est pas autorisé dans ce fichier est interdit.
+    function hasProfile(uid) { return exists(profilePath(uid)); }
+    function myName() { return get(profilePath(me())).data.name; }
+    function gameCode(c) { return c is string && c.matches('[A-Z0-9]{5}'); }
+    function cellNo(n) { return n is int && n >= 0 && n < 100; }
+    // Case n° i d'un navire, si elle existe
+    function cellAt(c, i) { return c.size() <= i || cellNo(c[i]); }
+    function shipSizes() { return {'porte-avions': 5, 'croiseur': 4, 'contre-torpilleur': 3, 'sous-marin': 3, 'torpilleur': 2}; }
+    function validShip(s) {
+      return s.keys().hasOnly(['id', 'cells']) && s.cells is list && s.cells.size() == shipSizes()[s.id]
+        && cellNo(s.cells[0]) && cellNo(s.cells[1]) && cellAt(s.cells, 2) && cellAt(s.cells, 3) && cellAt(s.cells, 4);
+    }
+
+    // Sauvegarde personnelle (partie contre l'ordi) : un seul document par joueur, visible par lui seul
+    match /users/{uid}/solo/current {
+      allow get, delete: if signedIn() && me() == uid;
+      allow create, update: if signedIn() && me() == uid
+        && request.resource.data.keys().hasOnly(['data', 'savedAt'])
+        && request.resource.data.data is string && request.resource.data.data.size() <= 100000
+        && request.resource.data.savedAt is int;
+    }
+
+    // ---------- Parties à deux ----------
+    // Délais des parties classées (le client réclame la victoire 5 s après ces délais)
+    function turnLimit() { return duration.value(40 + 5, 's'); }
+    function placeLimit() { return duration.value(90 + 5, 's'); }
+    function goneLimit() { return duration.value(60 + 5, 's'); }
+
+    // Victoire réclamée par un joueur parce que l'adversaire a dépassé un délai (parties classées)
+    function timeoutClaim(r) {
+      let opp = other(r.players, me());
+      let seen = r.get('seen', {});
+      return r.get('ranked', false) == true && r.players.size() == 2 && r.status in ['placing', 'playing'] && (
+        (opp in seen && request.time > seen[opp] + goneLimit())
+        || (r.status == 'playing' && r.turn == opp && request.time > r.turnAt + turnLimit())
+        || (r.status == 'placing' && r.get('ready', {}).get(opp, false) != true && request.time > r.turnAt + placeLimit())
+      );
+    }
+    // Forme d'un document de partie : `d` le nouveau contenu, `r` l'ancien ({} à la création).
+    // Chacun n'écrit que ses propres entrées dans names, nations, photos, ready et weapons.
+    function mineOnly(r, d, key) { return d.get(key, {}).diff(r.get(key, {})).affectedKeys().hasOnly([me()]); }
+    function nullOrPlayer(d, key) { return d.get(key, null) == null || d[key] in d.players; }
+    // Une somme n'est un entier que si tous les compteurs en sont
+    function validWeapons(w) {
+      return w.keys().hasOnly(['jam', 'salvo', 'line', 'sonar', 'precision', 'cd'])
+        && (w.get('jam', 0) + w.get('salvo', 0) + w.get('line', 0) + w.get('sonar', 0) + w.get('precision', 0) + w.get('cd', 0)) is int;
+    }
+    function validReaction(v) {
+      return v.keys().hasOnly(['by', 't', 'at']) && v.by == me() && v.t is string && v.t.size() <= 40 && v.at is int;
+    }
+    function changed(r, d, key) { return d.get(key, null) != r.get(key, null); }
+    function validGame(r, d) {
+      return d.diff(r).affectedKeys().hasOnly(['players', 'names', 'nations', 'photos', 'status', 'ready', 'turn', 'winner',
+          'special', 'weapons', 'turns', 'jam', 'bonus', 'createdAt', 'updatedAt', 'turnAt', 'reaction', 'rematch', 'rematchBy',
+          'rematchOf', 'abandoned', 'reason', 'ranked', 'pub', 'elo', 'seen'])
+        && mineOnly(r, d, 'names') && mineOnly(r, d, 'nations') && mineOnly(r, d, 'photos')
+        && mineOnly(r, d, 'ready') && mineOnly(r, d, 'weapons')
+        && d.get('names', {}).get(me(), '') is string && d.get('names', {}).get(me(), '').size() <= 100
+        && d.get('nations', {}).get(me(), 'fr').matches('[a-z]{2,3}')
+        && d.get('photos', {}).get(me(), '').matches('(https://[a-z0-9-]+[.]googleusercontent[.]com/[^ "<>]{1,1000})?')
+        && d.get('ready', {}).get(me(), true) is bool
+        && validWeapons(d.get('weapons', {}).get(me(), {}))
+        && nullOrPlayer(d, 'turn') && nullOrPlayer(d, 'winner') && nullOrPlayer(d, 'jam') && nullOrPlayer(d, 'bonus')
+        && nullOrPlayer(d, 'abandoned')
+        && d.get('special', false) is bool && d.get('pub', false) is bool && d.get('ranked', false) is bool
+        && (!changed(r, d, 'reaction') || validReaction(d.reaction))
+        && (!changed(r, d, 'rematch') || (gameCode(d.rematch) && d.rematchBy == me()))
+        && (!changed(r, d, 'rematchBy') || d.rematchBy == me())
+        && d.get('reason', 'temps') in ['temps', 'deconnexion']
+        && nowIfChanged(r, d, 'updatedAt');
+    }
+    // Compteurs de tours : une entrée par joueur, des entiers
+    function validTurns(d) {
+      let t = d.get('turns', {});
+      return t.keys().hasOnly(d.players) && (t.get(d.players[0], 0) + t.get(d.players[1], 0)) is int;
+    }
+    // Ce qui ne bouge plus après la création, et l'ordre des étapes : placement, jeu, fin
+    function validStep(r, d) {
+      return d.get('createdAt', null) == r.get('createdAt', null)
+        && d.get('rematchOf', null) == r.get('rematchOf', null)
+        && d.get('special', false) == r.get('special', false)
+        && d.get('pub', false) == r.get('pub', false)
+        && (d.status == r.status
+          || (r.status == 'placing' && d.status == 'playing' && d.ready[d.players[0]] == true && d.ready[d.players[1]] == true)
+          || (r.status in ['placing', 'playing'] && d.status == 'finished'));
+    }
+    // Garde-fous communs à toute mise à jour d'une partie par un joueur
+    function updateGuards() {
+      let r = resource.data;
+      let d = request.resource.data;
+      let seenDiff = d.get('seen', {}).diff(r.get('seen', {})).affectedKeys();
+      return d.get('ranked', false) == r.get('ranked', false)
+        && d.get('elo', {}) == r.get('elo', {})
+        && nowIfChanged(r, d, 'turnAt')
+        && seenDiff.hasOnly([me()])
+        && (seenDiff.size() == 0 || d.seen[me()] == request.time)
+        // une partie finie le reste, avec le même vainqueur
+        && (r.status != 'finished' || (d.status == 'finished' && d.winner == r.winner))
+        // on ne se déclare pas vainqueur soi-même (sauf délai dépassé par l'adversaire)
+        && (r.status == 'finished' || d.status != 'finished' || d.winner != me() || timeoutClaim(r));
     }
 
     match /games/{gameId} {
-      // Le document de partie ne contient rien de secret (pas la position des navires)
-      allow read: if signedIn();
+      // Le document de partie ne contient rien de secret (pas la position des navires) : lisible par qui a le code.
+      // Lister, en revanche, ne donne que ses propres parties (sinon on pourrait aspirer toute la base).
+      allow get: if signedIn();
+      allow list: if signedIn() && me() in resource.data.players;
       allow create: if signedIn()
-        && request.resource.data.players == [request.auth.uid]
-        && request.resource.data.status == 'waiting';
+        && request.resource.data.players == [me()]
+        && request.resource.data.status == 'waiting'
+        && gameCode(gameId)
+        && validGame({}, request.resource.data)
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.get('turns', {}).size() == 0
+        && (request.resource.data.get('rematchOf', null) == null
+          || (request.resource.data.rematchOf is string && request.resource.data.rematchOf.size() <= 40))
+        && request.resource.data.get('seen', {}).keys().hasOnly([me()])
+        && request.resource.data.get('seen', {}).get(me(), request.time) == request.time
+        && nowIfChanged({}, request.resource.data, 'turnAt')
+        && ((request.resource.data.get('ranked', false) == false && request.resource.data.get('elo', {}).size() == 0)
+          || (request.resource.data.elo.keys().hasOnly([me()])
+            && request.resource.data.elo[me()] == get(profilePath(me())).data.elo));
       allow update: if signedIn() && (
         // un joueur de la partie la met à jour (sans changer la liste des joueurs)
-        (request.auth.uid in resource.data.players
-          && request.resource.data.players == resource.data.players)
+        (me() in resource.data.players
+          && request.resource.data.players == resource.data.players
+          && updateGuards()
+          && validGame(resource.data, request.resource.data)
+          && (resource.data.players.size() == 1 ? !changed(resource.data, request.resource.data, 'turns') : validTurns(request.resource.data))
+          && validStep(resource.data, request.resource.data))
         ||
         // rejoindre une partie en attente comme 2e joueur
         (resource.data.status == 'waiting'
           && resource.data.players.size() == 1
-          && request.resource.data.players == [resource.data.players[0], request.auth.uid]
-          && request.resource.data.status == 'placing')
+          && request.resource.data.players == [resource.data.players[0], me()]
+          && request.resource.data.status == 'placing'
+          // en rejoignant, on n'ajoute que ses propres informations
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(
+            ['players', 'names', 'nations', 'photos', 'weapons', 'status', 'updatedAt', 'turnAt', 'elo', 'seen'])
+          && validGame(resource.data, request.resource.data)
+          && mineOnly(resource.data, request.resource.data, 'seen')
+          && request.resource.data.get('seen', {}).get(me(), request.time) == request.time
+          && nowIfChanged(resource.data, request.resource.data, 'turnAt')
+          && request.resource.data.get('ranked', false) == resource.data.get('ranked', false)
+          && ((resource.data.get('ranked', false) == false && !changed(resource.data, request.resource.data, 'elo'))
+            || (request.resource.data.elo.diff(resource.data.elo).affectedKeys().hasOnly([me()])
+              && request.resource.data.elo[me()] == get(profilePath(me())).data.elo)))
       );
-      allow delete: if signedIn() && request.auth.uid == resource.data.players[0];
+      allow delete: if signedIn() && me() == resource.data.players[0];
 
       // Flotte d'un joueur : visible par lui seul, et par l'adversaire seulement à la fin
       match /boards/{uid} {
-        allow read: if signedIn() && (request.auth.uid == uid
+        allow read: if signedIn() && (me() == uid
           || (isPlayer(gameId) && game(gameId).status == 'finished'));
-        allow write: if signedIn() && request.auth.uid == uid && isPlayer(gameId)
-          && game(gameId).status in ['waiting', 'placing'];
+        allow create, update: if signedIn() && me() == uid && isPlayer(gameId)
+          && game(gameId).status in ['waiting', 'placing']
+          && request.resource.data.keys().hasOnly(['ships'])
+          && validFleet(request.resource.data.ships);
+        // les 5 navires, un de chaque
+        function validFleet(f) {
+          return f is list && f.size() == 5
+            && [f[0].id, f[1].id, f[2].id, f[3].id, f[4].id].toSet().size() == 5
+            && validShip(f[0]) && validShip(f[1]) && validShip(f[2]) && validShip(f[3]) && validShip(f[4]);
+        }
       }
 
       // Tirs : créés par le joueur dont c'est le tour, résultat rempli par la cible
@@ -42,17 +187,141 @@ service cloud.firestore {
         allow read: if isPlayer(gameId);
         allow create: if isPlayer(gameId)
           && game(gameId).status == 'playing'
-          && game(gameId).turn == request.auth.uid
-          && request.resource.data.by == request.auth.uid
-          && request.resource.data.target != request.auth.uid
+          && game(gameId).turn == me()
+          && request.resource.data.keys().hasOnly(['by', 'target', 'kind', 'x', 'y', 'group', 'result', 'sunk', 'createdAt'])
+          && request.resource.data.kind in ['shot', 'line', 'col', 'sonar']
+          && request.resource.data.group is string && request.resource.data.group.size() <= 20
+          && request.resource.data.sunk == null
+          && request.resource.data.createdAt == request.time
+          && request.resource.data.by == me()
+          && request.resource.data.target != me()
           && request.resource.data.target in game(gameId).players
           && request.resource.data.result == null
           && request.resource.data.x is int && request.resource.data.x >= 0 && request.resource.data.x < 10
           && request.resource.data.y is int && request.resource.data.y >= 0 && request.resource.data.y < 10;
-        allow update: if signedIn() && request.auth.uid == resource.data.target
+        allow update: if signedIn() && me() == resource.data.target
           && resource.data.result == null
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['result', 'sunk', 'x', 'y', 'count']);
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['result', 'sunk', 'x', 'y', 'count'])
+          && request.resource.data.result in ['miss', 'hit', 'sunk', 'sonar']
+          && (request.resource.data.x == resource.data.x || (resource.data.kind == 'line' && cellNo(request.resource.data.x) && request.resource.data.x < 10))
+          && (request.resource.data.y == resource.data.y || (resource.data.kind == 'col' && cellNo(request.resource.data.y) && request.resource.data.y < 10))
+          && cellNo(request.resource.data.get('count', 0)) && request.resource.data.get('count', 0) < 10
+          && (request.resource.data.sunk == null || validShip(request.resource.data.sunk));
       }
+    }
+
+    // ---------- Partie en ligne rapide : file d'attente ----------
+    match /queue/{uid} {
+      allow read: if signedIn();
+      allow create, update: if signedIn() && me() == uid
+        && request.resource.data.keys().hasOnly(['name', 'elo', 'game', 'since', 'at'])
+        && request.resource.data.name == myName()
+        && request.resource.data.elo == get(profilePath(uid)).data.elo
+        && gameCode(request.resource.data.game)
+        && request.resource.data.since is int
+        && request.resource.data.at == request.time;
+      allow delete: if signedIn() && me() == uid;
+    }
+
+    // ---------- Profil public : pseudo, points, victoires / défaites, code ami ----------
+    // Points (Elo, K = 32) : au début d'une partie classée on compte une défaite « provisoire »
+    // (state 'pending'), changée en victoire si on gagne. Abandon, déconnexion ou appli fermée = défaite.
+    function expected(r, uid) {
+      let opp = other(r.players, uid);
+      return 1.0 / (1.0 + math.pow(10.0, (r.elo[opp] - r.elo[uid]) / 400.0));
+    }
+    function resultPath(uid, gid) { return /databases/$(database)/documents/players/$(uid)/results/$(gid); }
+    function deposit(uid, b, a) {
+      let gid = a.lastGame;
+      let r = game(gid);
+      let loss = math.round(32.0 * expected(r, uid));
+      return r.get('ranked', false) == true && uid in r.players && r.status in ['playing', 'finished']
+        && !exists(resultPath(uid, gid))
+        && getAfter(resultPath(uid, gid)).data.state == 'pending'
+        && a.games == b.games + 1 && a.losses == b.losses + 1 && a.wins == b.wins
+        && a.elo >= b.elo - loss - 1 && a.elo <= b.elo - loss + 1;
+    }
+    function victory(uid, b, a) {
+      let gid = a.lastGame;
+      let r = game(gid);
+      return r.get('ranked', false) == true && r.status == 'finished' && r.winner == uid
+        && get(resultPath(uid, gid)).data.state == 'pending'
+        && getAfter(resultPath(uid, gid)).data.state == 'won'
+        && a.games == b.games && a.losses == b.losses - 1 && a.wins == b.wins + 1
+        && a.elo >= b.elo + 31 && a.elo <= b.elo + 33;
+    }
+    match /players/{uid} {
+      allow read: if signedIn();
+      allow create: if signedIn() && me() == uid
+        && request.resource.data.keys().hasOnly(['name', 'elo', 'wins', 'losses', 'games', 'lastGame', 'code', 'createdAt'])
+        && validName(request.resource.data.name)
+        && request.resource.data.elo == 1000 && request.resource.data.wins == 0
+        && request.resource.data.losses == 0 && request.resource.data.games == 0
+        && request.resource.data.lastGame == null
+        && request.resource.data.createdAt == request.time
+        && getAfter(/databases/$(database)/documents/codes/$(request.resource.data.code)).data.uid == uid;
+      allow update: if signedIn() && me() == uid
+        && request.resource.data.code == resource.data.code
+        && request.resource.data.createdAt == resource.data.createdAt
+        && (
+          (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name']) && validName(request.resource.data.name))
+          || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['elo', 'wins', 'losses', 'games', 'lastGame'])
+            && request.resource.data.elo is int
+            && (deposit(uid, resource.data, request.resource.data) || victory(uid, resource.data, request.resource.data)))
+        );
+
+      // Résultat de chaque partie classée déjà comptée (empêche de compter deux fois)
+      match /results/{gid} {
+        allow read: if signedIn() && me() == uid;
+        allow create: if signedIn() && me() == uid && request.resource.data.keys().hasOnly(['state'])
+          && request.resource.data.state == 'pending' && getAfter(profilePath(uid)).data.lastGame == gid;
+        allow update: if signedIn() && me() == uid && request.resource.data.keys().hasOnly(['state'])
+          && resource.data.state == 'pending' && request.resource.data.state == 'won'
+          && getAfter(profilePath(uid)).data.lastGame == gid;
+      }
+
+      // Amis. Chacun a sa liste ; une demande s'écrit chez les deux :
+      // 'sent' chez celui qui demande, 'received' chez l'autre, puis 'friends' des deux côtés.
+      match /friends/{fid} {
+        allow read: if signedIn() && me() == uid;
+        allow delete: if signedIn() && me() == uid;
+        // dans ma liste : je demande (à un joueur qui existe), j'accepte une demande reçue, j'efface un défi
+        allow create: if signedIn() && me() == uid && fid != uid && validFriend('sent') && hasProfile(fid);
+        allow update: if signedIn() && me() == uid && (
+          (resource.data.state == 'received' && accepted())
+          || (onlyChallenge() && request.resource.data.challenge == null));
+        // l'autre personne écrit dans ma liste seulement pour : demander, accepter, défier, retirer
+        allow create: if signedIn() && me() == fid && fid != uid && validFriend('received')
+          && request.resource.data.name == myName() && hasProfile(uid);
+        allow update: if signedIn() && me() == fid && (
+          (resource.data.state == 'sent' && accepted())
+          || (resource.data.state == 'friends' && onlyChallenge() && validChallenge(request.resource.data.challenge)));
+        function validFriend(state) {
+          return request.resource.data.keys().hasOnly(['state', 'name', 'at'])
+            && request.resource.data.state == state && validName(request.resource.data.name) && request.resource.data.at is int;
+        }
+        function accepted() {
+          return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['state', 'at'])
+            && request.resource.data.state == 'friends' && request.resource.data.at is int;
+        }
+        function onlyChallenge() { return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['challenge']); }
+        function validChallenge(c) { return c.keys().hasOnly(['game', 'at']) && gameCode(c.game) && c.at is int; }
+        allow delete: if signedIn() && me() == fid;
+      }
+    }
+    // Code ami -> joueur (créé une fois avec le profil : un seul code par compte). On lit un code précis, pas la liste.
+    match /codes/{code} {
+      allow get: if signedIn();
+      allow create: if signedIn() && request.resource.data.keys().hasOnly(['uid'])
+        && request.resource.data.uid == me() && code.matches('[A-Z0-9]{6}')
+        && getAfter(profilePath(me())).data.code == code;
+    }
+    // « En ligne » : visible seulement par soi et ses amis
+    match /presence/{uid} {
+      allow read: if signedIn() && (me() == uid
+        || (exists(friendPath(uid, me())) && get(friendPath(uid, me())).data.state == 'friends'));
+      allow write: if signedIn() && me() == uid
+        && request.resource.data.keys().hasOnly(['at']) && request.resource.data.at == request.time;
     }
   }
 }
