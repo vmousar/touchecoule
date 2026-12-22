@@ -27,42 +27,44 @@ await ok(getDocs(query(collection(C, "players"), orderBy("elo", "desc"), limit(5
 await ok(getCountFromServer(query(collection(C, "players"), where("elo", ">", 1000))));
 
 // file d'attente
-await ok(setDoc(doc(A, "queue", "A"), { name: "Nouveau", elo: 1000, game: "G1", since: 1, at: serverTimestamp() }));
-await ko(setDoc(doc(A, "queue", "A"), { name: "Nouveau", elo: 1400, game: "G1", since: 1, at: serverTimestamp() }), "faux elo");
-await ko(setDoc(doc(B, "queue", "A"), { name: "Nouveau", elo: 1000, game: "G1", since: 1, at: serverTimestamp() }), "queue autre");
+await ok(setDoc(doc(A, "queue", "A"), { name: "Nouveau", elo: 1000, game: "GAME1", since: 1, at: serverTimestamp() }));
+await ko(setDoc(doc(A, "queue", "A"), { name: "Nouveau", elo: 1400, game: "GAME1", since: 1, at: serverTimestamp() }), "faux elo");
+await ko(setDoc(doc(B, "queue", "A"), { name: "Nouveau", elo: 1000, game: "GAME1", since: 1, at: serverTimestamp() }), "queue autre");
 
 // partie classée
 const base = { players: ["A"], names: { A: "Nouveau" }, status: "waiting", ready: {}, turn: null, winner: null, ranked: true, createdAt: serverTimestamp(), updatedAt: serverTimestamp() };
-await ko(setDoc(doc(A, "games", "G1"), { ...base, elo: { A: 1700 } }), "faux elo partie");
-await ok(setDoc(doc(A, "games", "G1"), { ...base, elo: { A: 1000 }, seen: { A: serverTimestamp() } }));
-await ko(updateDoc(doc(B, "games", "G1"), { players: ["A", "B"], status: "placing", "elo.B": 1300 }), "join faux elo");
-await ok(updateDoc(doc(B, "games", "G1"), { players: ["A", "B"], status: "placing", "elo.B": 1000, "seen.B": serverTimestamp(), turnAt: serverTimestamp() }));
-await ko(updateDoc(doc(A, "games", "G1"), { "seen.B": serverTimestamp() }), "seen autre");
-await ko(updateDoc(doc(A, "games", "G1"), { "seen.A": ago(100) }), "seen passé");
-await ko(updateDoc(doc(A, "games", "G1"), { "elo.A": 1500 }), "elo modifié");
-await ko(updateDoc(doc(A, "games", "G1"), { ranked: false }), "ranked modifié");
-await ok(updateDoc(doc(A, "games", "G1"), { "seen.A": serverTimestamp(), "ready.A": true }));
-await ko(updateDoc(doc(A, "games", "G1"), { status: "finished", winner: "A" }), "auto-victoire placement");
-await admin((d) => updateDoc(doc(d, "games", "G1"), { status: "playing", turn: "B", turnAt: ago(30), seen: { A: ago(1), B: ago(1) } }));
-await ko(updateDoc(doc(A, "games", "G1"), { status: "finished", winner: "A" }), "auto-victoire tôt");
-await admin((d) => updateDoc(doc(d, "games", "G1"), { turnAt: ago(50) }));
-await ok(updateDoc(doc(A, "games", "G1"), { status: "finished", winner: "A", turn: null, reason: "temps" }));
-await ko(updateDoc(doc(B, "games", "G1"), { winner: "B" }), "vainqueur changé");
-await ko(updateDoc(doc(B, "games", "G1"), { status: "playing" }), "partie relancée");
-await ok(updateDoc(doc(B, "games", "G1"), { rematch: "X", rematchBy: "B" }));
+await ko(setDoc(doc(A, "games", "GAME1"), { ...base, elo: { A: 1700 } }), "faux elo partie");
+await ok(setDoc(doc(A, "games", "GAME1"), { ...base, elo: { A: 1000 }, seen: { A: serverTimestamp() } }));
+await ko(updateDoc(doc(B, "games", "GAME1"), { players: ["A", "B"], status: "placing", "elo.B": 1300 }), "join faux elo");
+await ok(updateDoc(doc(B, "games", "GAME1"), { players: ["A", "B"], status: "placing", "elo.B": 1000, "seen.B": serverTimestamp(), turnAt: serverTimestamp() }));
+await ko(updateDoc(doc(A, "games", "GAME1"), { "seen.B": serverTimestamp() }), "seen autre");
+await ko(updateDoc(doc(A, "games", "GAME1"), { "seen.A": ago(100) }), "seen passé");
+await ko(updateDoc(doc(A, "games", "GAME1"), { "elo.A": 1500 }), "elo modifié");
+await ko(updateDoc(doc(A, "games", "GAME1"), { ranked: false }), "ranked modifié");
+await ok(updateDoc(doc(A, "games", "GAME1"), { "seen.A": serverTimestamp(), "ready.A": true }));
+await ko(updateDoc(doc(A, "games", "GAME1"), { status: "finished", winner: "A" }), "auto-victoire placement");
+await admin((d) => updateDoc(doc(d, "games", "GAME1"), { status: "playing", turn: "B", turnAt: ago(30), seen: { A: ago(1), B: ago(1) } }));
+await ko(updateDoc(doc(A, "games", "GAME1"), { status: "finished", winner: "A" }), "auto-victoire tôt");
+await admin((d) => updateDoc(doc(d, "games", "GAME1"), { turnAt: ago(50) }));
+await ok(updateDoc(doc(A, "games", "GAME1"), { status: "finished", winner: "A", turn: null, reason: "temps" }));
+await ko(updateDoc(doc(B, "games", "GAME1"), { winner: "B" }), "vainqueur changé");
+await ko(updateDoc(doc(B, "games", "GAME1"), { status: "playing" }), "partie relancée");
+await ok(updateDoc(doc(B, "games", "GAME1"), { rematch: "REV22", rematchBy: "B" }));
 
 // déconnexion
-await admin((d) => setDoc(doc(d, "games", "G2"), { ...base, players: ["A", "B"], status: "playing", turn: "A", turnAt: ago(1), elo: { A: 1000, B: 1000 }, seen: { A: ago(1), B: ago(30) } }));
-await ko(updateDoc(doc(A, "games", "G2"), { status: "finished", winner: "A" }), "déco trop tôt");
-await admin((d) => updateDoc(doc(d, "games", "G2"), { "seen.B": ago(70) }));
-await ok(updateDoc(doc(A, "games", "G2"), { status: "finished", winner: "A" }));
+await admin((d) => setDoc(doc(d, "games", "GAME2"), { ...base, players: ["A", "B"], status: "playing", turn: "A", turnAt: ago(1), elo: { A: 1000, B: 1000 }, seen: { A: ago(1), B: ago(30) } }));
+await ko(updateDoc(doc(A, "games", "GAME2"), { status: "finished", winner: "A" }), "déco trop tôt");
+await admin((d) => updateDoc(doc(d, "games", "GAME2"), { "seen.B": ago(70) }));
+await ok(updateDoc(doc(A, "games", "GAME2"), { status: "finished", winner: "A" }));
 
 // partie amicale : pas d'auto-victoire, abandon OK, défenseur OK
-await ok(setDoc(doc(A, "games", "F1"), { ...base, ranked: false }));
-await ok(updateDoc(doc(B, "games", "F1"), { players: ["A", "B"], status: "placing" }));
-await ok(updateDoc(doc(A, "games", "F1"), { status: "playing", turn: "A" }));
-await ko(updateDoc(doc(A, "games", "F1"), { status: "finished", winner: "A" }), "amical auto-victoire");
-await ok(updateDoc(doc(B, "games", "F1"), { status: "finished", winner: "A", abandoned: "B" }));
+await ok(setDoc(doc(A, "games", "FRND1"), { ...base, ranked: false }));
+await ok(updateDoc(doc(B, "games", "FRND1"), { players: ["A", "B"], status: "placing" }));
+await ko(updateDoc(doc(A, "games", "FRND1"), { "ready.A": true, status: "playing", turn: "A" }), "lancer sans l'adversaire");
+await ok(updateDoc(doc(B, "games", "FRND1"), { "ready.B": true }));
+await ok(updateDoc(doc(A, "games", "FRND1"), { "ready.A": true, status: "playing", turn: "A" }));
+await ko(updateDoc(doc(A, "games", "FRND1"), { status: "finished", winner: "A" }), "amical auto-victoire");
+await ok(updateDoc(doc(B, "games", "FRND1"), { status: "finished", winner: "A", abandoned: "B" }));
 // ancienne partie sans champs nouveaux
 await admin((d) => setDoc(doc(d, "games", "OLD"), { players: ["A", "B"], status: "playing", turn: "A", ready: { A: true, B: true }, winner: null }));
 await ok(updateDoc(doc(A, "games", "OLD"), { reaction: { by: "A", t: "👍", at: 1 }, updatedAt: serverTimestamp() }));
@@ -79,21 +81,21 @@ const win = (db, uid, gid, d) => runTransaction(db, async (tx) => {
   tx.update(doc(db, "players", uid), { elo: p.elo + d, wins: p.wins + 1, losses: p.losses - 1, lastGame: gid });
   tx.update(doc(db, "players", uid, "results", gid), { state: "won" });
 });
-await ko(dep(A, "A", "G1", -2), "dépôt trop petit");
-await ok(dep(A, "A", "G1", -16));
-await ko(dep(A, "A", "G1", -16), "dépôt double");
-await ko(win(A, "A", "G1", 40), "gain trop grand");
-await ok(win(A, "A", "G1", 32));
-await ko(win(A, "A", "G1", 32), "gain double");
-await ok(dep(B, "B", "G1", -16));
-await ko(win(B, "B", "G1", 32), "perdant gagne");
-await ko(dep(C, "C", "G1", -16), "pas joueur");
-await ko(dep(A, "A", "F1", -16), "amicale");
+await ko(dep(A, "A", "GAME1", -2), "dépôt trop petit");
+await ok(dep(A, "A", "GAME1", -16));
+await ko(dep(A, "A", "GAME1", -16), "dépôt double");
+await ko(win(A, "A", "GAME1", 40), "gain trop grand");
+await ok(win(A, "A", "GAME1", 32));
+await ko(win(A, "A", "GAME1", 32), "gain double");
+await ok(dep(B, "B", "GAME1", -16));
+await ko(win(B, "B", "GAME1", 32), "perdant gagne");
+await ko(dep(C, "C", "GAME1", -16), "pas joueur");
+await ko(dep(A, "A", "FRND1", -16), "amicale");
 // écarts : B (984) vs A (1016) sur G2 ; elo snapshot 1000/1000 -> 16
-await ok(dep(A, "A", "G2", -16));
-await admin((d) => setDoc(doc(d, "games", "G3"), { ...base, players: ["A", "C"], status: "playing", turn: "A", elo: { A: 1400, C: 1000 } }));
-await ok(dep(A, "A", "G3", -29)); // E = 0.909 -> 29
-await ok(dep(C, "C", "G3", -3));
+await ok(dep(A, "A", "GAME2", -16));
+await admin((d) => setDoc(doc(d, "games", "GAME3"), { ...base, players: ["A", "C"], status: "playing", turn: "A", elo: { A: 1400, C: 1000 } }));
+await ok(dep(A, "A", "GAME3", -29)); // E = 0.909 -> 29
+await ok(dep(C, "C", "GAME3", -3));
 let pa; await admin(async (d) => { pa = (await getDoc(doc(d, "players", "A"))).data(); }); console.log("A:", pa.elo, pa.wins, pa.losses, pa.games);
 
 // amis
@@ -110,9 +112,128 @@ b = writeBatch(B); b.update(fr(B, "B", "A"), { state: "friends", at: 2 }); b.upd
 await ok(b.commit());
 await ok(getDoc(doc(A, "presence", "B")));
 await ko(getDoc(doc(C, "presence", "B")), "présence C");
-await ok(updateDoc(fr(A, "B", "A"), { challenge: { game: "F1", at: 3 } }));
+await ok(updateDoc(fr(A, "B", "A"), { challenge: { game: "FRND1", at: 3 } }));
 await ko(updateDoc(fr(A, "B", "A"), { name: "Autre" }), "renommer chez l'autre");
 await ok(deleteDoc(fr(A, "B", "A")));
 await ok(getDoc(doc(C, "codes", "AAAAAA")));
-console.log("OK", n, "vérifications");
+
+// ---------- Protection contre le remplissage et les abus ----------
+const big = "x".repeat(200000), X = env.unauthenticatedContext().firestore();
+const col = (db, ...p) => collection(db, ...p);
+// sans compte : rien
+await ko(getDoc(doc(X, "games", "FRND1")), "lecture sans compte");
+await ko(setDoc(doc(X, "queue", "X"), { a: 1 }), "écriture sans compte");
+// collections inconnues ou documents en trop
+await ko(setDoc(doc(A, "nimporte", "quoi"), { a: 1 }), "collection inconnue");
+await ko(setDoc(doc(A, "users", "A", "junk", "1"), { a: 1 }), "sous-collection libre");
+await ko(setDoc(doc(A, "users", "A", "solo", "2"), { data: "{}", savedAt: 1 }), "2e sauvegarde");
+await ok(setDoc(doc(A, "users", "A", "solo", "current"), { data: "{}", savedAt: 1 }));
+await ko(setDoc(doc(A, "users", "A", "solo", "current"), { data: big, savedAt: 1 }), "sauvegarde énorme");
+await ko(setDoc(doc(A, "users", "A", "solo", "current"), { data: "{}", savedAt: 1, extra: 1 }), "sauvegarde champ en plus");
+await ko(getDoc(doc(B, "users", "A", "solo", "current")), "sauvegarde d'un autre");
+await ok(deleteDoc(doc(A, "users", "A", "solo", "current")));
+// lecture : ses parties seulement, pas de liste des codes
+await ko(getDocs(col(C, "games")), "lister toutes les parties");
+await ko(getDocs(query(col(C, "games"), where("players", "array-contains", "A"))), "lister les parties d'un autre");
+await ok(getDocs(query(col(A, "games"), where("players", "array-contains", "A"))));
+await ko(getDocs(col(A, "codes")), "lister les codes");
+
+// création de partie, comme l'app
+const W = { jam: 1, salvo: 1, line: 1, sonar: 2, precision: 1 };
+const fresh = (u, extra = {}) => ({ players: [u], names: { [u]: "Joueur" }, nations: { [u]: "fr" }, photos: { [u]: "" }, status: "waiting", ready: {}, turn: null, winner: null,
+  special: true, weapons: { [u]: W }, jam: null, bonus: null, createdAt: serverTimestamp(), updatedAt: serverTimestamp(), ...extra });
+const photo = "https://lh3.googleusercontent.com/a/ACg8ocK_x-1=s96-c";
+await ok(setDoc(doc(A, "games", "SPEC2"), fresh("A", { photos: { A: photo } })));
+const bad = {
+  "champ inconnu": { junk: 1 }, "nom énorme": { names: { A: big } }, "nom d'un autre": { names: { A: "a", B: "b" } }, "nom non texte": { names: { A: 5 } },
+  "photo ailleurs": { photos: { A: "https://pirate.example/x.png" } }, "photo injectée": { photos: { A: photo + '"onerror=1' } }, "nation": { nations: { A: big } },
+  "armes inconnues": { weapons: { A: { nuke: 1 } } }, "armes texte": { weapons: { A: { jam: big } } }, "special texte": { special: big }, "ready texte": { ready: { A: big } },
+  "tour": { turn: big }, "brouillage": { jam: big }, "date libre": { createdAt: ago(9) }, "date texte": { updatedAt: big }, "turnAt texte": { turnAt: big },
+  "turns": { turns: { A: big } }, "elo non classée": { elo: { A: big } }, "seen": { seen: { A: big } }, "revanche": { rematch: big, rematchBy: "A" }, "rematchOf": { rematchOf: big },
+  "raison": { reason: big }, "réaction": { reaction: { by: "A", t: big, at: 1 } }, "pub": { pub: big }, "gagnant": { winner: big },
+};
+for (const [m, e] of Object.entries(bad)) await ko(setDoc(doc(A, "games", "BAD22"), fresh("A", e)), "création : " + m);
+await ko(setDoc(doc(A, "games", "identifiant-libre"), fresh("A")), "identifiant libre");
+await ko(updateDoc(doc(A, "games", "SPEC2"), { turns: { A: big } }), "turns avant l'adversaire");
+await ko(updateDoc(doc(A, "games", "SPEC2"), { junk: big }), "champ ajouté");
+// rejoindre
+const join = { players: ["A", "B"], "names.B": "B", "nations.B": "ru", "photos.B": "", "weapons.B": W, status: "placing", updatedAt: serverTimestamp() };
+await ko(updateDoc(doc(B, "games", "SPEC2"), { ...join, "names.A": "Moche" }), "rejoindre en renommant l'autre");
+await ko(updateDoc(doc(B, "games", "SPEC2"), { ...join, junk: 1 }), "rejoindre avec un champ en plus");
+await ko(updateDoc(doc(B, "games", "SPEC2"), { ...join, "elo.B": big }), "rejoindre avec elo");
+await ok(updateDoc(doc(B, "games", "SPEC2"), join));
+await ko(updateDoc(doc(C, "games", "SPEC2"), { reaction: { by: "C", t: "x", at: 1 } }), "inconnu dans la partie");
+await ko(updateDoc(doc(A, "games", "SPEC2"), { "ready.B": true }), "valider pour l'autre");
+await ko(updateDoc(doc(A, "games", "SPEC2"), { special: false }), "changer le mode");
+
+// flottes
+const ships = [["porte-avions", 5], ["croiseur", 4], ["contre-torpilleur", 3], ["sous-marin", 3], ["torpilleur", 2]].map(([id, k], i) => ({ id, cells: Array.from({ length: k }, (_, j) => i * 20 + j) }));
+const board = (db, u, s) => setDoc(doc(db, "games", "SPEC2", "boards", u), s);
+await ok(board(A, "A", { ships })); await ok(board(B, "B", { ships: [...ships].reverse() }));
+await ko(board(A, "A", { ships, junk: 1 }), "flotte champ en plus");
+await ko(board(A, "A", { ships: [...ships, ships[0]] }), "6 navires");
+await ko(board(A, "A", { ships: ships.map(() => ships[4]) }), "navires en double");
+await ko(board(A, "A", { ships: ships.map((s, i) => (i ? s : { ...s, cells: [0, 1, 2, 3, big] })) }), "case texte");
+await ko(board(A, "A", { ships: ships.map((s, i) => (i ? s : { ...s, cells: [0, 1, 2, 3, 100] })) }), "case hors grille");
+await ko(getDoc(doc(A, "games", "SPEC2", "boards", "B")), "espionner la flotte");
+await ok(updateDoc(doc(A, "games", "SPEC2"), { "ready.A": true, "nations.A": "us", updatedAt: serverTimestamp() }));
+await ok(updateDoc(doc(B, "games", "SPEC2"), { "ready.B": true, "nations.B": "ru", status: "playing", turn: "A", turnAt: serverTimestamp(), updatedAt: serverTimestamp() }));
+
+// tirs
+const shot = (e = {}) => ({ by: "A", target: "B", kind: "shot", x: 1, y: 1, group: "g1", result: null, sunk: null, createdAt: serverTimestamp(), ...e });
+const shots = (db) => col(db, "games", "SPEC2", "shots"), sd = (db, id) => doc(db, "games", "SPEC2", "shots", id);
+b = writeBatch(A); // salve en croix : 5 tirs + l'arme utilisée
+[[1, 1], [0, 1], [2, 1], [1, 0], [1, 2]].forEach(([x, y], i) => b.set(sd(A, "s" + i), shot({ x, y })));
+b.update(doc(A, "games", "SPEC2"), { "weapons.A": { ...W, salvo: 0, cd: 0 }, updatedAt: serverTimestamp() });
+await ok(b.commit());
+await ok(setDoc(sd(A, "sonar"), shot({ kind: "sonar" }))); await ok(setDoc(sd(A, "line"), shot({ kind: "line", x: 0 })));
+await ko(setDoc(doc(shots(A)), shot({ junk: 1 })), "tir champ en plus");
+await ko(setDoc(doc(shots(A)), shot({ group: big })), "tir groupe énorme");
+await ko(setDoc(doc(shots(A)), shot({ kind: big })), "tir type inconnu");
+await ko(setDoc(doc(shots(A)), shot({ sunk: big })), "tir sunk rempli");
+await ko(setDoc(doc(shots(A)), shot({ x: 10 })), "tir hors grille");
+await ko(setDoc(doc(shots(B)), shot({ by: "B", target: "A" })), "tir hors de son tour");
+await ko(updateDoc(sd(B, "s0"), { result: big, sunk: null }), "résultat énorme");
+await ko(updateDoc(sd(B, "s0"), { result: "sunk", sunk: { id: "torpilleur", cells: [1, big] } }), "navire coulé truqué");
+await ko(updateDoc(sd(B, "s0"), { result: "miss", sunk: null, x: 5 }), "tir déplacé");
+await ko(updateDoc(sd(B, "sonar"), { result: "sonar", sunk: null, count: "<img src=x onerror=alert(1)>" }), "sonar piégé (HTML)");
+await ko(updateDoc(sd(A, "s0"), { result: "sunk", sunk: null }), "l'attaquant remplit le résultat");
+await ok(updateDoc(sd(B, "sonar"), { result: "sonar", sunk: null, count: 3 }));
+await ok(updateDoc(sd(B, "line"), { result: "hit", sunk: null, x: 4 }));
+b = writeBatch(B);
+for (let i = 0; i < 5; i++) b.update(sd(B, "s" + i), i ? { result: "miss", sunk: null } : { result: "sunk", sunk: ships[4] });
+b.update(doc(B, "games", "SPEC2"), { turn: "B", turns: { B: 1 }, turnAt: serverTimestamp(), updatedAt: serverTimestamp() });
+await ok(b.commit());
+await ko(updateDoc(doc(A, "games", "SPEC2"), { turns: { A: big } }), "compteur énorme");
+await ko(updateDoc(doc(A, "games", "SPEC2"), { turns: { A: 1, C: 1 } }), "compteur d'un inconnu");
+await ok(updateDoc(doc(A, "games", "SPEC2"), { reaction: { by: "A", t: "Je t'aurai !", at: Date.now() } }));
+await ko(updateDoc(doc(A, "games", "SPEC2"), { reaction: { by: "A", t: big, at: 1 } }), "réaction énorme");
+await ko(updateDoc(doc(A, "games", "SPEC2"), { reaction: { by: "B", t: "x", at: 1 } }), "réaction au nom de l'autre");
+await ok(updateDoc(doc(B, "games", "SPEC2"), { "weapons.B": { ...W, jam: 0, cd: 1 }, jam: "A", updatedAt: serverTimestamp() }));
+await ok(updateDoc(doc(B, "games", "SPEC2"), { status: "finished", winner: "A", turn: null, abandoned: "B", updatedAt: serverTimestamp() }));
+b = writeBatch(B); b.set(doc(B, "games", "REV33"), fresh("B", { rematchOf: "SPEC2" })); b.update(doc(B, "games", "SPEC2"), { rematch: "REV33", rematchBy: "B", updatedAt: serverTimestamp() });
+await ok(b.commit());
+
+// profils, codes, file d'attente, amis : une seule entrée par compte, rien de libre
+await ko(setDoc(doc(A, "codes", "ZZZZZZ"), { uid: "A" }), "réserver des codes en série");
+await ko(updateDoc(doc(A, "players", "A"), { junk: big }), "profil champ en plus");
+await ko(updateDoc(doc(A, "players", "A"), { name: big }), "pseudo énorme");
+const D = env.authenticatedContext("D").firestore(), q = { name: "Nouveau", elo: pa.elo, game: "GAME1", since: 1, at: serverTimestamp() };
+await ok(setDoc(doc(A, "queue", "A"), q));
+await ko(setDoc(doc(A, "queue", "A"), { ...q, game: big }), "file : partie énorme");
+await ko(setDoc(doc(A, "queue", "A"), { ...q, since: big }), "file : date énorme");
+await ko(setDoc(doc(A, "queue", "A"), { ...q, name: "Un autre" }), "file : faux pseudo");
+await ko(setDoc(doc(D, "queue", "D"), { ...q, elo: 1000 }), "file sans profil");
+await ko(setDoc(fr(A, "A", "C"), { state: "sent", name: "C", at: 1, junk: big }), "ami champ en plus");
+await ko(setDoc(fr(A, "A", "inexistant"), { state: "sent", name: "C", at: 1 }), "demande à un joueur inexistant");
+await ko(setDoc(fr(D, "C", "D"), { state: "received", name: "Spam", at: 1 }), "demande sans profil");
+await ko(setDoc(fr(C, "A", "C"), { state: "received", name: "Faux nom", at: 1 }), "demande sous un faux nom");
+await ok(setDoc(fr(C, "A", "C"), { state: "received", name: "JoueurC", at: 1 }));
+await ok(updateDoc(fr(A, "A", "C"), { state: "friends", at: 2 }));
+await ko(updateDoc(fr(C, "A", "C"), { challenge: { game: big, at: 1 } }), "défi énorme");
+await ok(updateDoc(fr(C, "A", "C"), { challenge: { game: "FRND1", at: 1 } }));
+await ok(updateDoc(fr(A, "A", "C"), { challenge: null }));
+await ko(setDoc(doc(A, "presence", "A"), { at: serverTimestamp(), junk: 1 }), "présence champ en plus");
+
 await env.cleanup();
+console.log("OK", n, "vérifications");
