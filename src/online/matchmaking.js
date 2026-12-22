@@ -41,10 +41,10 @@ async function step() {
   if (!navigator.onLine) return;
   s.busy = true;
   const run = s;
-  const { getDocs, collection, doc, db, setDoc, getDoc, updateDoc, onSnapshot, serverTimestamp } = ctx.FB;
+  const { getDocs, collection, doc, db, setDoc, getDoc, updateDoc, onSnapshot, serverTimestamp, query, orderBy, limit } = ctx.FB;
   try {
     const waited = (Date.now() - run.since) / 1000, win = matchWindow(waited), now = serverNow();
-    const snap = await getDocs(collection(db, "queue"));
+    const snap = await getDocs(query(collection(db, "queue"), orderBy("at", "desc"), limit(50))); // les plus récents seulement (quota de lectures)
     const cands = snap.docs.map((d) => ({ uid: d.id, ...d.data() }))
       .filter((c) => c.uid !== me.uid && c.game && c.at?.toMillis && now - c.at.toMillis() < FRESH_MS
         && Math.abs(c.elo - p.elo) <= win
