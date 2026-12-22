@@ -44,6 +44,7 @@ src/
     config.js            configuration du projet Firebase
     client.js            initialisation + seul point d'import du SDK Firebase
 tests/game.test.mjs      tests de la logique (node tests/game.test.mjs)
+tests/rules.test.mjs     tests des règles Firestore (émulateur, commande en tête du fichier)
 ```
 
 ## Règles de dépendance
@@ -51,6 +52,10 @@ tests/game.test.mjs      tests de la logique (node tests/game.test.mjs)
 - `render/` et `audio/` ne connaissent pas Firebase ni l'état de la partie : on leur passe ce qu'il faut dessiner ou jouer.
 - Seul `firebase/client.js` charge le SDK Firebase ; `main.js` passe par `firebase/load.js`, qui renvoie un remplaçant hors ligne si le SDK est introuvable (le solo marche alors sans réseau).
 - `main.js` relie le tout.
+
+## Règles Firestore
+- Chaque champ écrit par l'app est listé dans `firestore.rules` avec son type et sa taille maximum : un champ inconnu est refusé. Ajouter un champ dans l'app demande donc de l'ajouter aux règles, puis de republier celles-ci avant la mise en ligne.
+- `appCheckSiteKey` (`firebase/config.js`) : clé de site reCAPTCHA Enterprise pour App Check ; vide, App Check n'est pas chargé.
 
 ## Publier une nouvelle version
 1. Remplacer `?v=N` par `?v=N+1` dans `index.html` et dans tous les `import` de `src/`.
