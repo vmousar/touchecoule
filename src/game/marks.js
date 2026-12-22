@@ -1,5 +1,5 @@
 // Marques des tirs sur une grille (y compris le trajet des torpilles ligne/colonne).
-import { key } from "./rules.js?v=48";
+import { key } from "./rules.js?v=49";
 
 /** Carte « x,y » → tir, avec les cases traversées par les torpilles marquées « à l'eau ». */
 export function cellMarks(list) {

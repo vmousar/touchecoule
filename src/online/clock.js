@@ -1,14 +1,16 @@
-// Parties classées : chrono par tour, signe de vie des joueurs et victoire si l'adversaire
-// dépasse son temps ou ne donne plus signe de vie pendant 60 s (comme sur Chess.com).
-import { ctx, serverNow, syncClock } from "./context.js?v=48";
-import { $, toast } from "../ui/dom.js?v=48";
-import { LIMITS } from "../game/index.js?v=48";
+// Parties classées : affichage du chrono par tour et signes de vie des joueurs (comme sur Chess.com).
+// Quand un délai semble dépassé, l'app le signale ; c'est le serveur de jeu qui vérifie et qui décide.
+import { ctx, serverNow, syncClock } from "./context.js?v=49";
+import { play } from "./server.js?v=49";
+import { $, toast } from "../ui/dom.js?v=49";
+import { LIMITS } from "../game/index.js?v=49";
 
 const GONE_AFTER = 12e3;   // pas de signe de vie depuis 12 s : on affiche le compte à rebours
 const BEAT_EVERY = 8e3;    // signe de vie toutes les 8 s
-const MARGIN = 6e3;        // les règles Firestore laissent 5 s de marge
+const MARGIN = 6e3;        // le serveur laisse 5 s de marge
 
 let cur = null;            // { id, g, me, hooks }
+let seen = {}, unsubSeen = null; // derniers signes de vie de la partie ouverte { uid: horodatage }
 let tickTimer = null, claimAt = 0, wasGone = false, lastSeenMe = null, beatT0 = 0;
 let active = new Set();    // parties classées en cours (signe de vie même si elles ne sont pas ouvertes)
 
@@ -19,9 +21,9 @@ const fmt = (s) => s >= 60 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2,
 /** Signe de vie dans une partie (heure du serveur). */
 async function beat(id) {
   const me = ctx.me(); if (!me || me.guest || !navigator.onLine) return;
-  const { updateDoc, doc, db, serverTimestamp } = ctx.FB;
+  const { setDoc, doc, db, serverTimestamp } = ctx.FB;
   if (id === cur?.id) beatT0 = Date.now();
-  try { await updateDoc(doc(db, "games", id), { [`seen.${me.uid}`]: serverTimestamp() }); } catch {}
+  try { await setDoc(doc(db, "games", id, "alive", me.uid), { at: serverTimestamp() }); } catch {}
 }
 setInterval(() => { for (const id of active) beat(id); }, BEAT_EVERY);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) for (const id of active) beat(id); });
@@ -33,19 +35,27 @@ export function setActiveGames(ids) {
   fresh.forEach(beat);
 }
 
-/** Partie ouverte : hooks = { autoReady(), pendingBy(uid) } */
+/** Partie ouverte : hooks = { autoReady() } */
 export function updateClock(id, g, hooks) {
   const me = ctx.me();
   if (!g?.ranked || !me || g.players.length < 2) { stopClock(); return; }
-  if (cur?.id !== id) { wasGone = false; claimAt = 0; lastSeenMe = null; }
+  if (cur?.id !== id) { wasGone = false; claimAt = 0; lastSeenMe = null; watchSeen(id, me.uid); }
   cur = { id, g, me: me.uid, hooks };
-  // recalage de l'horloge sur mon propre signe de vie
-  const seenMe = ms(g.seen?.[me.uid]);
-  if (seenMe && seenMe !== lastSeenMe) { if (lastSeenMe !== null && beatT0) syncClock(g.seen[me.uid], beatT0); lastSeenMe = seenMe; }
   if (["placing", "playing"].includes(g.status) && !active.has(id)) { active.add(id); beat(id); }
   clearInterval(tickTimer); tickTimer = setInterval(tick, 500); tick();
 }
+function watchSeen(id, uid) {
+  const { onSnapshot, collection, db } = ctx.FB;
+  unsubSeen?.(); seen = {};
+  unsubSeen = onSnapshot(collection(db, "games", id, "alive"), (snap) => {
+    snap.docs.forEach((d) => { if (d.data().at) seen[d.id] = d.data().at; });
+    // recalage de l'horloge sur mon propre signe de vie
+    const mine = ms(seen[uid]);
+    if (mine && mine !== lastSeenMe) { if (lastSeenMe !== null && beatT0) syncClock(seen[uid], beatT0); lastSeenMe = mine; }
+  }, () => {});
+}
 export function stopClock() {
+  unsubSeen?.(); unsubSeen = null; seen = {};
   clearInterval(tickTimer); tickTimer = null; cur = null;
   $("rk-clock").hidden = true; $("rk-gone").hidden = true; wasGone = false;
 }
@@ -57,13 +67,13 @@ function tick() {
   if (!["placing", "playing"].includes(g.status)) { clock.hidden = true; gone.hidden = true; return; }
   const now = serverNow();
   // 1. Adversaire sans signe de vie
-  const oppSeen = ms(g.seen?.[opp]);
+  const oppSeen = ms(seen[opp]) ?? ms(g.createdAt);
   const silent = oppSeen && now - oppSeen > GONE_AFTER;
   if (silent) {
     const left = Math.max(0, Math.ceil((oppSeen + LIMITS.gone * 1000 - now) / 1000));
     gone.hidden = false;
     gone.textContent = left > 0 ? `📡 ${first(g.names?.[opp])} ne répond plus · victoire dans ${left} s s'il ne revient pas` : `📡 ${first(g.names?.[opp])} est parti : victoire !`;
-    if (now > oppSeen + LIMITS.gone * 1000 + MARGIN) claim("deconnexion");
+    if (now > oppSeen + LIMITS.gone * 1000 + MARGIN) claim();
   } else {
     if (wasGone && !gone.hidden) toast(`${first(g.names?.[opp])} est de retour, la partie continue`);
     gone.hidden = true;
@@ -78,7 +88,6 @@ function tick() {
     who = !meReady ? me : !oppReady ? opp : null; limit = LIMITS.place;
   } else {
     who = g.turn; limit = LIMITS.turn;
-    if (hooks.pendingBy?.(who)) who = null; // tir en cours de traitement : le chrono attend
   }
   if (!who) { clock.hidden = true; return; }
   const deadline = start + limit * 1000, left = Math.max(0, Math.ceil((deadline - now) / 1000));
@@ -88,34 +97,14 @@ function tick() {
   clock.textContent = `⏱ ${who === me ? (g.status === "placing" ? "Place ta flotte" : "Ton temps") : (g.status === "placing" ? "Il place sa flotte" : "Son temps")} : ${fmt(left)}`;
   if (who === me && left === 0) {
     if (g.status === "placing") hooks.autoReady?.(); // temps écoulé : on valide la flotte telle qu'elle est
-    else if (now > deadline + MARGIN) forfeit();
+    else if (now > deadline + MARGIN) claim();
   }
-  if (who === opp && now > deadline + MARGIN) claim("temps");
+  if (who === opp && now > deadline + MARGIN) claim();
 }
 
-/** L'adversaire a dépassé un délai : je réclame la victoire (vérifié par les règles Firestore). */
-async function claim(reason) {
+/** Un délai est dépassé (le sien ou le mien) : le serveur vérifie et termine la partie s'il y a lieu. */
+async function claim() {
   if (!cur || Date.now() < claimAt) return;
   claimAt = Date.now() + 4000;
-  const { runTransaction, doc, db, serverTimestamp } = ctx.FB, id = cur.id, me = cur.me;
-  try {
-    await runTransaction(db, async (tx) => {
-      const g = (await tx.get(doc(db, "games", id))).data();
-      if (!g || g.status === "finished") return;
-      tx.update(doc(db, "games", id), { status: "finished", winner: me, turn: null, reason, updatedAt: serverTimestamp() });
-    });
-  } catch (e) { console.warn("réclamation refusée (horloge ?)", e.code); }
-}
-/** Mon temps est écoulé : je perds. */
-async function forfeit() {
-  if (!cur || Date.now() < claimAt) return;
-  claimAt = Date.now() + 4000;
-  const { runTransaction, doc, db, serverTimestamp } = ctx.FB, id = cur.id, me = cur.me;
-  try {
-    await runTransaction(db, async (tx) => {
-      const g = (await tx.get(doc(db, "games", id))).data();
-      if (!g || g.status === "finished") return;
-      tx.update(doc(db, "games", id), { status: "finished", winner: g.players.find((p) => p !== me), turn: null, reason: "temps", updatedAt: serverTimestamp() });
-    });
-  } catch {}
+  try { await play("claim", { id: cur.id }); } catch (e) { console.warn("délai non vérifié", e.message); }
 }

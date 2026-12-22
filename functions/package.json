@@ -1,0 +1,16 @@
+{
+  "name": "touchecoule-functions",
+  "description": "Serveur de jeu de Touché Coulé (Cloud Functions Firebase)",
+  "private": true,
+  "type": "module",
+  "main": "index.js",
+  "engines": { "node": "24" },
+  "scripts": {
+    "sync": "node scripts/sync-game.mjs",
+    "test": "npm run sync && node --test \"test/*.test.js\""
+  },
+  "dependencies": {
+    "firebase-admin": "^14.0.0",
+    "firebase-functions": "^7.4.1"
+  }
+}

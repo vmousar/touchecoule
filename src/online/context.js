@@ -4,7 +4,7 @@ export const ctx = {
   FB: null,            // fonctions et base Firebase (ou remplaçant hors ligne)
   me: () => null,      // joueur connecté (null ou invité si pas de compte)
   openGame: () => {},  // ouvre une partie à deux par son code
-  joinGame: async () => false, // rejoint une partie en attente (transaction) ; true si réussi
+  nation: () => "fr",  // nation choisie par le joueur
   createGame: async () => null, // crée une partie à deux en attente ; renvoie son code
   quickSolo: () => {}, // lance une partie contre l'IA
   askPseudo: () => {}, // propose de se connecter

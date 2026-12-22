@@ -1,41 +1,41 @@
 // Contrôleur de l'application : connexion, accueil, parties à deux (Firestore), partie contre l'IA,
 // mise en place de la flotte, armes spéciales. Il relie la logique (game/), le rendu (render/),
 // le son (audio/) et les données (firebase/).
-import { loadFirebase } from "./firebase/load.js?v=48";
-import * as G from "./game/index.js?v=48";
-import { sounds, unlock } from "./audio/sounds.js?v=48";
-import { NATIONS, nation, shipInfo } from "./data/nations.js?v=48";
-import { shipSVG } from "./render/ships.js?v=48";
-import { icon, hydrateIcons } from "./ui/icons.js?v=48";
-import { $, show, toast } from "./ui/dom.js?v=48";
-import "./ui/pwa.js?v=48";
-import "./ui/settings.js?v=48";
-import { grid, drawShips, drawSonar, miniGrid, sinkingAt, SINK_MS } from "./render/board.js?v=48";
-import { shotPopup, impact, torpedo, lineTorpedo, sonarPing, reduceMotion } from "./render/effects.js?v=48";
-import { hideSplash } from "./ui/splash.js?v=48";
-import { MEDAL } from "./render/medal.js?v=48";
-import { initConnection, report as reportConn, setConnVisible, setDuo, isOffline } from "./ui/connection.js?v=48";
-import { initReactions, setReactionsAvailable, showReaction } from "./ui/reactions.js?v=48";
-import { setContext } from "./online/context.js?v=48";
-import { watchProfile, getProfile, onProfile } from "./online/profile.js?v=48";
-import { syncRatings, pointsFor, isRanked } from "./online/rating.js?v=48";
-import { startSearch, isSearching } from "./online/matchmaking.js?v=48";
-import { updateClock, stopClock, setActiveGames } from "./online/clock.js?v=48";
-import { watchFriends } from "./online/friends.js?v=48";
-import { openLeague } from "./online/league.js?v=48";
+import { loadFirebase } from "./firebase/load.js?v=49";
+import * as G from "./game/index.js?v=49";
+import { sounds, unlock } from "./audio/sounds.js?v=49";
+import { NATIONS, nation, shipInfo } from "./data/nations.js?v=49";
+import { shipSVG } from "./render/ships.js?v=49";
+import { icon, hydrateIcons } from "./ui/icons.js?v=49";
+import { $, show, toast } from "./ui/dom.js?v=49";
+import "./ui/pwa.js?v=49";
+import "./ui/settings.js?v=49";
+import { grid, drawShips, drawSonar, miniGrid, sinkingAt, SINK_MS } from "./render/board.js?v=49";
+import { shotPopup, impact, torpedo, lineTorpedo, sonarPing, reduceMotion } from "./render/effects.js?v=49";
+import { hideSplash } from "./ui/splash.js?v=49";
+import { MEDAL } from "./render/medal.js?v=49";
+import { initConnection, report as reportConn, setConnVisible, setDuo, isOffline } from "./ui/connection.js?v=49";
+import { initReactions, setReactionsAvailable, showReaction } from "./ui/reactions.js?v=49";
+import { setContext } from "./online/context.js?v=49";
+import { play } from "./online/server.js?v=49";
+import { watchProfile, onProfile } from "./online/profile.js?v=49";
+import { pointsFor } from "./online/rating.js?v=49";
+import { startSearch } from "./online/matchmaking.js?v=49";
+import { updateClock, stopClock, setActiveGames } from "./online/clock.js?v=49";
+import { watchFriends } from "./online/friends.js?v=49";
+import { openLeague } from "./online/league.js?v=49";
 const FB = await loadFirebase();
 const {
   auth, db, provider, firebaseReady,
   signInAnonymously, updateProfile, signInWithPopup, signInWithRedirect, getRedirectResult, onAuthStateChanged, signOut,
-  doc, collection, addDoc, setDoc, getDoc, getDocs, onSnapshot, query, where, orderBy,
-  runTransaction, serverTimestamp, deleteDoc, updateDoc, writeBatch,
+  doc, collection, setDoc, getDoc, getDocs, onSnapshot, query, where, orderBy, deleteDoc, updateDoc,
 } = FB;
 // Modules « en ligne » (classement, appariement, amis) : ils passent par ce contexte
 setContext({
   FB, me: () => me, openGame: (id) => { hideEnd(); setMenu(false); openGame(id); }, quickSolo: () => quickSolo(),
   askPseudo: (m) => askPseudo(m), needsNetwork: (w) => needsNetwork(w), openLeague: (t) => openLeague(t),
   createGame: (o) => createGame(o),
-  joinGame: async (code) => { try { await joinGame(doc(db, "games", code)); return true; } catch { return false; } },
+  nation: () => myNation,
 });
 hydrateIcons();
 // Bannière d'accueil : deux navires qui traversent la mer
@@ -210,14 +210,20 @@ function watchMyGames() {
     onlineChanged();
   });
 }
-/** Parties classées : points à compter, signes de vie, invitations de recherche oubliées. */
+/** Parties classées : signes de vie. Parties d'une ancienne version : confiées au serveur de jeu. */
 function onlineChanged() {
-  syncRatings(onlineGames);
   setActiveGames(onlineGames.filter((g) => g.ranked && ["placing", "playing"].includes(g.status)).map((g) => g.id));
-  for (const g of onlineGames) if (g.ranked && g.status === "waiting" && g.players[0] === me.uid && !isSearching(g.id) && !isSearching()) deleteDoc(doc(db, "games", g.id)).catch(() => {});
+  for (const g of onlineGames) if (isOld(g) && g.id !== gameId) adopt(g.id).catch(() => {});
+}
+/** Partie commencée avec une app d'avant la v49, où chaque téléphone écrivait lui-même la partie. */
+const isOld = (g) => !g.srv && g.status !== "finished";
+const adopting = new Map();
+/** Demande au serveur de reprendre une ancienne partie (positions et tirs conservés). Une seule demande par partie. */
+function adopt(id) {
+  if (!adopting.has(id)) adopting.set(id, play("adopt", { id }).catch((e) => { setTimeout(() => adopting.delete(id), 30e3); throw e; }));
+  return adopting.get(id);
 }
 onProfile((p) => {
-  if (p && me && !me.guest) syncRatings(onlineGames);
   $("ranked-sub").textContent = p ? `${p.name} · ${p.elo} points · adversaire de ton niveau` : "un adversaire de ton niveau, en direct";
 });
 $("btn-ranked").onclick = () => startSearch();
@@ -230,39 +236,9 @@ $("btn-league").onclick = () => { setMenu(false); leaveGame(); openLeague(+($("l
 // ---------- Notifications : c'est à moi de jouer dans une autre partie ----------
 const needsMe = (g) => (g.status === "playing" && g.turn === me.uid) || (g.status === "placing" && !g.ready?.[me.uid]) || rematchOffer(g);
 let knownTurns = null;
-// Parties à deux non ouvertes : on continue à répondre aux tirs de l'adversaire en arrière-plan,
-// sinon il resterait bloqué tant que je n'ouvre pas la partie.
-const bg = new Map();
-function syncBackground() {
-  const want = new Set(onlineGames.filter((g) => g.status === "playing" && g.id !== gameId).map((g) => g.id));
-  for (const [id, b] of bg) if (!want.has(id) || me?.guest) { b.unsub?.(); bg.delete(id); }
-  if (me?.guest) return;
-  for (const id of want) {
-    if (bg.has(id)) continue;
-    const b = { fleet: null, shots: [], resolving: new Set(), unsub: null };
-    bg.set(id, b);
-    getDoc(doc(db, "games", id, "boards", me.uid)).then((snap) => {
-      if (bg.get(id) !== b || !snap.exists()) return;
-      b.fleet = G.decodeFleet(snap.data().ships);
-      b.unsub = onSnapshot(query(collection(db, "games", id, "shots"), orderBy("createdAt")), (qs) => {
-        b.shots = qs.docs.map((d) => ({ id: d.id, ...d.data() }));
-        if (bg.get(id) === b && id !== gameId) resolveIncoming(id, b.fleet, b.shots, b.resolving);
-      });
-    }).catch(() => {});
-  }
-}
-/** Connexion revenue : on relance ce qui a pu échouer pendant la coupure. */
-function onReconnect() {
-  if (!me || me.guest) return;
-  for (const [id, b] of bg) if (!b.unsub) bg.delete(id); // chargement de flotte raté hors ligne : on réessaie
-  for (const [id, b] of bg) { b.resolving.clear(); if (b.fleet) resolveIncoming(id, b.fleet, b.shots, b.resolving); }
-  syncBackground();
-  if (gameId && !solo) { resolving.clear(); resolvePending(); }
-}
-initConnection(onReconnect);
+initConnection();
 
 function notifyTurns() {
-  syncBackground();
   const waiting = onlineGames.filter((g) => g.id !== gameId && needsMe(g));
   const n = waiting.length;
   for (const id of ["menu-dot", "home-dot"]) { $(id).hidden = !n; $(id).textContent = n; }
@@ -297,10 +273,9 @@ async function abandonGame(g, id) {
   const opp = g.players.find((p) => p !== me.uid);
   if (id === "solo") { clearTimeout(cpuTimer); soloUpdate({ status: "finished", winner: "cpu", turn: null, abandoned: me.uid }); return; }
   try {
-    if (!opp) await deleteDoc(doc(db, "games", id)); // personne n'a encore rejoint : on supprime l'invitation
-    else await updateDoc(doc(db, "games", id), { status: "finished", winner: opp, turn: null, abandoned: me.uid, updatedAt: serverTimestamp() });
+    await play("abandon", { id }); // si personne n'a encore rejoint, l'invitation est supprimée
     if (!opp && gameId === id) goHome();
-  } catch (e) { toast("Abandon impossible : " + e.code); }
+  } catch (e) { toast("Abandon impossible : " + e.message); }
 }
 /** Deux appuis pour confirmer (évite un abandon par erreur). */
 function confirmAbandon(btn, run) {
@@ -418,7 +393,7 @@ function renderGameList() {
     if (g.players[0] === me.uid && g.status !== "playing" && g.status !== "placing") {
       const del = document.createElement("button");
       del.className = "link-btn"; del.textContent = "Supprimer";
-      del.onclick = () => deleteDoc(doc(db, "games", g.id));
+      del.onclick = () => play("remove", { id: g.id }).catch((e) => toast("Suppression impossible : " + e.message));
       li.append(del);
     }
     ul.append(li);
@@ -441,72 +416,30 @@ $("btn-new").onclick = async () => {
 };
 /**
  * Crée une partie à deux en attente et renvoie son code (court, facile à dicter, sans 0/O, 1/I/L).
- * ranked : partie classée (appariement) ; friendly : défi à un ami. Ces deux-là n'affichent que le pseudo public.
+ * friendly : défi à un ami, qui ne voit que le pseudo public.
  */
-async function createGame({ ranked = false, friendly = false } = {}) {
-  const p = getProfile();
-  const extra = ranked ? { ranked: true, pub: true, elo: { [me.uid]: p.elo }, seen: { [me.uid]: serverTimestamp() } } : friendly && p ? { pub: true } : {};
-  const data = newGameData(ranked ? false : specialOn(), extra);
-  for (let i = 0; i < 6; i++) {
-    const code = newCode(), ref = doc(db, "games", code);
-    try {
-      const ok = await runTransaction(db, async (tx) => { if ((await tx.get(ref)).exists()) return false; tx.set(ref, data); return true; });
-      if (ok !== false) return code;
-    } catch (e) { if (i === 5) toast("Création impossible : " + e.code); }
-  }
-  return null;
-}
-/** Nom et photo montrés à l'adversaire : pseudo public seulement pour les parties avec des inconnus ou des amis du classement. */
-const shownName = (pub) => (pub && getProfile()?.name) || me.displayName || "Joueur";
-const shownPhoto = (pub) => (pub ? "" : me.photoURL || "");
-/** Nouvelle partie à deux en attente d'adversaire, créée par moi. */
-function newGameData(special, extra = {}) {
-  return {
-    players: [me.uid],
-    names: { [me.uid]: shownName(extra.pub) },
-    nations: { [me.uid]: myNation },
-    photos: { [me.uid]: shownPhoto(extra.pub) },
-    status: "waiting", ready: {}, turn: null, winner: null,
-    special, weapons: special ? { [me.uid]: G.initialWeapons() } : {}, jam: null, bonus: null,
-    createdAt: serverTimestamp(), updatedAt: serverTimestamp(), ...extra,
-  };
+async function createGame({ friendly = false } = {}) {
+  try { return (await play("create", { special: specialOn(), friendly, name: me.displayName || "", nation: myNation })).code; }
+  catch (e) { toast("Création impossible : " + e.message, 5000); return null; }
 }
 
 // ---------- Revanche ----------
-// Le premier qui touche « Revanche » crée la nouvelle partie (mêmes options) et l'inscrit dans l'ancienne
+// Pour le premier qui touche « Revanche », le serveur crée la nouvelle partie (mêmes options) et l'inscrit dans l'ancienne
 // (champ `rematch`) ; l'adversaire voit « Accepter la revanche » et la rejoint en un toucher.
-// Transaction : si les deux touchent en même temps, ils tombent sur la même partie.
+// Si les deux touchent en même temps, ils tombent sur la même partie.
 async function rematch(id = gameId) {
   if (!id || solo || me?.guest) return;
   if (needsNetwork("lancer la revanche")) return;
-  const oldRef = doc(db, "games", id);
   try {
-    let code = null;
-    for (let i = 0; i < 6 && !code; i++) {
-      const c = newCode(), ref = doc(db, "games", c);
-      code = await runTransaction(db, async (tx) => {
-        const old = (await tx.get(oldRef)).data();
-        if (!old) throw Object.assign(new Error(), { code: "partie introuvable" });
-        if (old.rematch) {
-          const r = await tx.get(doc(db, "games", old.rematch));
-          if (r.exists() && (r.data().players.includes(me.uid) || r.data().status === "waiting")) return old.rematch;
-        }
-        if ((await tx.get(ref)).exists()) return null;
-        tx.set(ref, newGameData(!!old.special, { rematchOf: id, ...(old.pub && getProfile() ? { pub: true } : {}) }));
-        tx.update(oldRef, { rematch: c, rematchBy: me.uid, updatedAt: serverTimestamp() });
-        return c;
-      });
-    }
-    if (code) { hideEnd(); openGame(code); }
-  } catch (e) { toast("Revanche impossible : " + (e.code || e.message)); }
+    const { code } = await play("rematch", { id, name: me.displayName || "", nation: myNation });
+    hideEnd(); openGame(code);
+  } catch (e) { toast("Revanche impossible : " + e.message); }
 }
 /** Revanche proposée par l'adversaire, que je n'ai pas encore acceptée (offre de moins de 12 h). */
 const rematchOffer = (g) => g?.status === "finished" && g.rematch && g.rematchBy && g.rematchBy !== me?.uid
   && !onlineGames.some((x) => x.id === g.rematch)
   && Date.now() - (g.updatedAt?.toMillis?.() ?? Date.now()) < 12 * 3600e3;
 
-const CODE_CHARS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
-const newCode = () => Array.from(crypto.getRandomValues(new Uint8Array(5)), (b) => CODE_CHARS[b % CODE_CHARS.length]).join("");
 /** Code tapé à la main : majuscules, sans espaces, lettres ambiguës corrigées. */
 const normCode = (v) => v.toUpperCase().replace(/[\s-]/g, "");
 $("form-join").onsubmit = (e) => {
@@ -534,7 +467,7 @@ function route() {
 // ---------- Partie ----------
 let gameId = null, game = null, shots = [], myFleet = null, oppFleet = null;
 let unsubGame = null, unsubShots = null;
-let seenResults = new Set(), resolving = new Set(), firstShotsLoad = true;
+let seenResults = new Set(), firstShotsLoad = true;
 let placing = [], selected = G.FLEET[0].id, horizontal = true, hoverCell = null, selShip = null;
 let lastStatus = null, lastTurn = null, prevJam = null, lastReactAt = null, prevRematch = null;
 
@@ -547,6 +480,7 @@ function leaveGame() {
   clearTimeout(cpuTimer); solo = null;
   clearTimeout(layerTimer); autoLayerOpen = false;
   gameId = game = myFleet = oppFleet = null; shots = [];
+  serverShots = []; sentShots = []; inFlight.clear(); clearTimeout(landTimer);
 }
 
 async function openGame(id, push = true) {
@@ -558,7 +492,7 @@ async function openGame(id, push = true) {
   show("screen-game");
   $("status").textContent = "Chargement…";
   $("log").innerHTML = "";
-  seenResults = new Set(); resolving = new Set(); firstShotsLoad = true;
+  seenResults = new Set(); firstShotsLoad = true;
   placing = []; lastStatus = lastTurn = prevRematch = null; lastReactAt = null;
 
   const ref = doc(db, "games", id);
@@ -568,9 +502,9 @@ async function openGame(id, push = true) {
     const g = snap.data();
     if (!g.players.includes(me.uid)) {
       if (g.players.length >= 2) { toast("Cette partie est déjà complète"); $("btn-back").onclick(); return; }
-      await joinGame(ref);
-    }
-  } catch (e) { toast("Erreur : " + e.code); return; }
+      await play("join", { id, name: me.displayName || "", nation: myNation });
+    } else if (isOld(g)) await adopt(id);
+  } catch (e) { toast("Partie inaccessible : " + e.message, 5000); if (gameId === id) goHome(); return; }
 
   const b = await getDoc(doc(db, "games", id, "boards", me.uid)).catch(() => null);
   if (b?.exists()) myFleet = G.decodeFleet(b.data().ships);
@@ -579,25 +513,6 @@ async function openGame(id, push = true) {
   setDuo(true);
   unsubGame = onSnapshot(ref, (s) => { if (!s.exists()) { toast("Partie supprimée"); $("btn-back").onclick(); return; } onGame(s.data()); });
   unsubShots = onSnapshot(query(collection(db, "games", id, "shots"), orderBy("createdAt")), onShots);
-}
-
-async function joinGame(ref) {
-  await runTransaction(db, async (tx) => {
-    const g = (await tx.get(ref)).data();
-    if (g.players.includes(me.uid)) return;
-    if (g.players.length !== 1 || g.status !== "waiting") throw Object.assign(new Error(), { code: "partie-complete" });
-    const ranked = g.ranked ? { [`elo.${me.uid}`]: getProfile()?.elo, [`seen.${me.uid}`]: serverTimestamp(), turnAt: serverTimestamp() } : {};
-    if (g.ranked && !getProfile()) throw Object.assign(new Error(), { code: "profil-manquant" });
-    tx.update(ref, {
-      ...ranked,
-      players: [g.players[0], me.uid],
-      [`names.${me.uid}`]: shownName(g.pub),
-      [`nations.${me.uid}`]: myNation,
-      [`photos.${me.uid}`]: shownPhoto(g.pub),
-      ...(g.special ? { [`weapons.${me.uid}`]: G.initialWeapons() } : {}),
-      status: "placing", updatedAt: serverTimestamp(),
-    });
-  });
 }
 
 const opponent = () => game?.players.find((p) => p !== me.uid);
@@ -671,9 +586,8 @@ function onGame(g) {
   updateTitle(g);
   keepAwake(g.status === "playing");
 
-  if (!solo) updateClock(gameId, g, { autoReady, pendingBy: (uid) => shots.some((s) => s.by === uid && s.result == null) });
+  if (!solo) updateClock(gameId, g, { autoReady });
   renderAll();
-  resolvePending();
 }
 /** Partie classée : mise en place pas validée à temps, on valide la flotte telle qu'elle est. */
 let autoReadyBusy = false;
@@ -702,7 +616,7 @@ function onReaction(g, prevStatus) {
   if (!r || r.at === lastReactAt) return;
   const first = lastReactAt === null && !prevStatus;
   lastReactAt = r.at;
-  if (first || r.by !== opp) return; // pas de vieille réaction à l'ouverture, et la mienne est déjà affichée
+  if (first || r.auto || r.by !== opp) return; // pas de vieille réaction à l'ouverture, et la mienne est déjà affichée
   showReaction(r.t, firstName(g.names?.[opp]) || "Adversaire");
   sounds.reaction();
   navigator.vibrate?.(40);
@@ -723,23 +637,39 @@ async function loadOpponentFleet() {
   if (s?.exists()) { oppFleet = G.decodeFleet(s.data().ships); renderAll(); }
 }
 
+// Le serveur envoie les tirs avec leur résultat. Le temps que l'obus « tombe », on garde le résultat caché :
+// un tir en vol s'affiche comme en attente (result null), qu'il vienne de moi ou de l'adversaire.
+let serverShots = [], sentShots = [], landTimer = null; // sentShots : mes tirs envoyés, pas encore confirmés
+const inFlight = new Map(); // id du tir -> heure d'impact
+const flightTime = (kind) => (kind === "line" || kind === "col" ? 900 : 650);
+const hidden = (s) => ({ ...s, x: s.kind === "line" ? 0 : s.x, y: s.kind === "col" ? 0 : s.y, result: null, sunk: null });
+
 function onShots(snap) {
-  const known = new Set(shots.map((s) => s.id));
-  shots = snap.docs.map((d) => ({ id: d.id, ...d.data({ serverTimestamps: "estimate" }) }));
-  if (!firstShotsLoad) {
-    const fresh = shots.filter((s) => !known.has(s.id) && s.target === me.uid && s.result == null);
-    const byGroup = new Map(); for (const s of fresh) { const g = s.group || s.id; if (!byGroup.has(g)) byGroup.set(g, []); byGroup.get(g).push(s); }
-    for (const list of byGroup.values()) setTimeout(() => launchFx("me", list));
-  }
+  const known = new Set(serverShots.map((s) => s.id)), now = Date.now();
+  serverShots = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+  const fresh = firstShotsLoad ? [] : serverShots.filter((s) => !known.has(s.id));
+  const launched = sentShots[0]?.at ?? now;
+  for (const s of fresh) inFlight.set(s.id, (s.by === me.uid ? launched : now) + flightTime(s.kind));
+  if (fresh.some((s) => s.by === me.uid)) sentShots = [];
+  const byGroup = new Map(); for (const s of fresh) if (s.target === me.uid) byGroup.set(s.group, [...(byGroup.get(s.group) || []), s]);
+  for (const list of byGroup.values()) setTimeout(() => launchFx("me", list.map(hidden)));
+  if (firstShotsLoad) serverShots.forEach((s) => { if (s.result) { seenResults.add(s.id); addLog(s); } });
+  firstShotsLoad = false;
+  landShots();
+}
+/** Met à jour l'affichage : révèle les tirs arrivés à destination, programme le prochain impact. */
+function landShots() {
+  clearTimeout(landTimer);
+  const now = Date.now();
+  for (const [id, at] of inFlight) if (at <= now) inFlight.delete(id);
+  shots = [...serverShots.map((s) => (inFlight.has(s.id) ? hidden(s) : s)), ...sentShots];
+  if (inFlight.size) landTimer = setTimeout(landShots, Math.max(0, Math.min(...inFlight.values()) - now));
   for (const s of shots) {
     if (s.result == null || seenResults.has(s.id)) continue;
     seenResults.add(s.id);
-    if (!firstShotsLoad) announce(s);
+    announce(s);
   }
-  if (firstShotsLoad) shots.filter((s) => s.result).forEach(addLog);
-  firstShotsLoad = false;
   renderAll();
-  resolvePending();
 }
 
 const RESULT_TEXT = { miss: "à l'eau", hit: "touché !", sunk: "touché, coulé !" };
@@ -927,43 +857,6 @@ function fleetStatus(el, sunkIds, owner) {
   }
 }
 
-// Le défenseur calcule lui-même le résultat des tirs reçus (sa flotte reste secrète).
-function resolvePending() {
-  if (solo) return;
-  if (!game || game.status !== "playing" || !myFleet) return;
-  resolveIncoming(gameId, myFleet, shots, resolving);
-}
-/** Résout les tirs reçus dans une partie (ouverte ou en arrière-plan). */
-function resolveIncoming(gameId, myFleet, shots, resolving) {
-  const incoming = shots.filter((s) => s.target === me.uid);
-  const groups = new Map();
-  for (const s of incoming) if (s.result == null) { const g = s.group || s.id; if (!groups.has(g)) groups.set(g, []); groups.get(g).push(s); }
-  for (const [gid, list] of groups) {
-    if (resolving.has(gid)) continue;
-    resolving.add(gid);
-    const prior = new Set([...G.cellMarks(incoming.filter((o) => o.result != null)).keys()]);
-    const r = G.resolveGroup(myFleet, prior, list);
-    const gRef = doc(db, "games", gameId);
-    runTransaction(db, async (tx) => {
-      const gsnap = await tx.get(gRef);
-      const refs = list.map((s) => doc(db, "games", gameId, "shots", s.id));
-      const curs = [];
-      for (const ref of refs) curs.push(await tx.get(ref));
-      if (curs.some((c) => c.data().result != null)) return;
-      list.forEach((s, i) => {
-        const res = r.results[i];
-        const upd = { result: res.result, sunk: res.ship ? { id: res.ship.id, cells: G.encodeFleet([res.ship])[0].cells } : null };
-        if (s.kind === "line") upd.x = res.x;
-        if (s.kind === "col") upd.y = res.y;
-        if (s.kind === "sonar") upd.count = res.count;
-        tx.update(refs[i], upd);
-      });
-      const sonarOnly = list.every((s) => s.kind === "sonar");
-      tx.update(gRef, { ...G.turnAfter(gsnap.data(), list[0].by, me.uid, { ...r, sonarOnly }), turnAt: serverTimestamp(), updatedAt: serverTimestamp() });
-    }).catch((e) => { resolving.delete(gid); console.error(e); });
-  }
-}
-
 const myPendingShot = () => shots.some((s) => s.by === me.uid && s.result == null);
 const canFire = () => game?.status === "playing" && game.turn === me.uid && !myPendingShot();
 
@@ -981,19 +874,20 @@ async function fire(x, y) {
     group = [{ kind: "shot", x, y }];
   }
   if (!solo && isOffline()) { sounds.invalid(); toast("Pas de réseau : attends la reconnexion pour tirer."); return; }
+  const lineDirSent = lineDir; // setArmed remet la visée à zéro
   setArmed(null);
   const patch = wid ? useWeaponPatch(me.uid, wid) : null;
   launchFx("enemy", group);
   if (solo) { if (patch) game = { ...game, ...patch }; return soloAction(me.uid, group); }
+  // Le serveur vérifie le coup et répond « touché » ou « à l'eau ». En attendant, les cases visées restent marquées.
+  const id = gameId, at = Date.now();
+  const mine = sentShots = group.map((g, i) => ({ id: `envoi-${at}-${i}`, by: me.uid, target: opponent(), kind: g.kind, x: g.x, y: g.y, result: null, sunk: null, at }));
+  landShots();
+  const forget = () => { if (sentShots === mine) { sentShots = []; landShots(); } };
   try {
-    const batch = writeBatch(db);
-    const gid = Math.random().toString(36).slice(2, 10);
-    for (const g of group) batch.set(doc(collection(db, "games", gameId, "shots")), {
-      by: me.uid, target: opponent(), kind: g.kind, x: g.x, y: g.y, group: gid, result: null, sunk: null, createdAt: serverTimestamp(),
-    });
-    if (patch) batch.update(doc(db, "games", gameId), { ...dotted(patch), updatedAt: serverTimestamp() });
-    await batch.commit();
-  } catch (e) { toast("Tir refusé : " + e.code); }
+    await play("fire", { id, weapon: wid, dir: lineDirSent, x, y });
+    setTimeout(forget, 3000); // normalement déjà remplacés par ceux du serveur
+  } catch (e) { forget(); if (wid) usedSpecial = false; toast("Tir refusé : " + e.message); }
 }
 
 /** Animations de départ : torpilles, torpille qui file le long d'une ligne, ou onde sonar. */
@@ -1022,15 +916,6 @@ function useWeaponPatch(uid, wid) {
   if (wid === "jam") patch.jam = game.players.find((p) => p !== uid);
   if (wid === "precision") patch.bonus = uid;
   return patch;
-}
-// Firestore : on ne modifie que les champs utiles (weapons.uid, jam, bonus)
-function dotted(patch) {
-  const o = {};
-  for (const [k, v] of Object.entries(patch)) {
-    if (k === "weapons") for (const [u, w] of Object.entries(v)) { if (u === me.uid) o[`weapons.${u}`] = w; }
-    else o[k] = v;
-  }
-  return o;
 }
 // ---------- Visée des armes : aperçu de la zone, puis « Tirer » pour valider ----------
 let aim = null, lineDir = "row";
@@ -1091,7 +976,7 @@ async function useInstant(wid) {
   sounds.yourTurn();
   toast(wid === "jam" ? "📡 Brouillage lancé : l'adversaire passera son prochain tour" : "🎯 Tir bonus prêt : ton prochain tir raté ne te fera pas perdre la main", 3500);
   if (solo) return soloUpdate(patch);
-  try { await updateDoc(doc(db, "games", gameId), { ...dotted(patch), updatedAt: serverTimestamp() }); } catch (e) { toast("Refusé : " + e.code); }
+  try { await play("fire", { id: gameId, weapon: wid }); } catch (e) { usedSpecial = false; toast("Refusé : " + e.message); renderWeapons(); }
 }
 
 function renderWeapons() {
@@ -1245,7 +1130,7 @@ function resumeSolo(st) {
   $("log").innerHTML = "";
   shots = st.shots.map((s) => ({ ...s, by: id(s.by), target: id(s.target) }));
   usedSpecial = false; armed = null;
-  seenResults = new Set(shots.map((s) => s.id)); resolving = new Set(); firstShotsLoad = false;
+  seenResults = new Set(shots.map((s) => s.id)); firstShotsLoad = false;
   myFleet = st.myFleet ? G.decodeFleet(st.myFleet) : null;
   oppFleet = G.decodeFleet(st.oppFleet);
   placing = []; selected = null; lastStatus = lastTurn = null;
@@ -1272,7 +1157,7 @@ function startSolo(level, special = specialOn()) {
   history.pushState({}, "", location.pathname);
   show("screen-game");
   $("log").innerHTML = "";
-  seenResults = new Set(); resolving = new Set(); firstShotsLoad = false;
+  seenResults = new Set(); firstShotsLoad = false;
   placing = []; selected = G.FLEET[0].id; lastStatus = lastTurn = null;
   oppFleet = G.randomFleet();
   game = null;
@@ -1435,22 +1320,10 @@ $("btn-ready").onclick = async () => {
   }
   $("btn-ready").disabled = true;
   try {
-    await setDoc(doc(db, "games", gameId, "boards", me.uid), { ships: G.encodeFleet(placing) });
     myFleet = placing.map((s) => ({ ...s }));
-    const ref = doc(db, "games", gameId);
-    await runTransaction(db, async (tx) => {
-      const g = (await tx.get(ref)).data();
-      const ready = { ...g.ready, [me.uid]: true };
-      const upd = { [`ready.${me.uid}`]: true, [`nations.${me.uid}`]: myNation, updatedAt: serverTimestamp() };
-      if (g.players.length === 2 && g.players.every((p) => ready[p])) {
-        upd.status = "playing";
-        upd.turn = g.players[Math.random() < 0.5 ? 0 : 1];
-        upd.turnAt = serverTimestamp(); // départ du chrono (parties classées)
-      }
-      tx.update(ref, upd);
-    });
+    await play("place", { id: gameId, ships: G.encodeFleet(myFleet), nation: myNation });
     sounds.place();
-  } catch (e) { toast("Erreur : " + e.code); $("btn-ready").disabled = false; }
+  } catch (e) { myFleet = null; toast("Flotte non validée : " + e.message); $("btn-ready").disabled = false; }
 };
 
 function placeAt(x, y) {

@@ -1,7 +1,7 @@
-// Points de classement (Elo, K = 32) et délais des parties classées. Mêmes calculs que firestore.rules.
+// Points de classement (Elo, K = 32) et délais des parties classées. Partagé avec le serveur de jeu (functions/).
 export const K = 32;
 export const START_ELO = 1000;
-/** Délais des parties classées, en secondes (les règles Firestore ajoutent 5 s de marge). */
+/** Délais des parties classées, en secondes (le serveur ajoute 5 s de marge). */
 export const LIMITS = { turn: 40, place: 90, gone: 60 };
 
 /** Chance de gagner estimée contre l'adversaire. */

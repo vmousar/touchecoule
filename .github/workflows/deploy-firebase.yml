@@ -1,0 +1,44 @@
+# Envoie le serveur de jeu (functions/) et les règles Firestore du dépôt vers Firebase.
+# Le dépôt fait foi : ne rien modifier directement dans la console Firebase, ce serait écrasé au prochain envoi.
+#
+# Interrupteur : rien ne part tant que la variable de dépôt FIREBASE_DEPLOY ne vaut pas « oui ».
+# Aucun mot de passe ni clé ici : GitHub prouve son identité à Google (voir docs/DEPLOIEMENT.md).
+name: Déploiement Firebase
+on:
+  push:
+    branches: [main]
+    paths:
+      - "functions/**"
+      - "src/game/**" # règles du jeu partagées avec le serveur
+      - "firestore.rules"
+      - "firebase.json"
+      - ".github/workflows/deploy-firebase.yml"
+  workflow_dispatch: # bouton « Run workflow » de l'onglet Actions
+permissions:
+  contents: read
+concurrency:
+  group: firebase
+  cancel-in-progress: false
+jobs:
+  tests:
+    if: vars.FIREBASE_DEPLOY == 'oui' && github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/tests.yml
+  deploy:
+    needs: tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      id-token: write # jeton signé par GitHub, échangé contre un accès Google temporaire
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: npm run setup
+      - uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: projects/720619004946/locations/global/workloadIdentityPools/github/providers/touchecoule
+          service_account: github-deploy@touchecoule-cd7bb.iam.gserviceaccount.com
+      # --force : supprime aussi de Firebase les fonctions retirées du dépôt, et les anciennes images de build
+      - run: npm run deploy -- --non-interactive --force

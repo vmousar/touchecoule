@@ -1,0 +1,5 @@
+node_modules/
+# Copie de src/game/, refaite à chaque test et déploiement
+functions/game/
+*-debug.log
+gha-creds-*.json

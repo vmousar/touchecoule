@@ -1,6 +1,6 @@
 // Indicateur de connexion : point dans la barre du haut (vert / orange / rouge), sans bandeau.
 // Ne connaît pas Firebase : main.js lui transmet les métadonnées des écoutes Firestore (report).
-import { $, toast } from "./dom.js?v=48";
+import { $, toast } from "./dom.js?v=49";
 
 const LABELS = {
   online: "Connecté",

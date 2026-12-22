@@ -1,8 +1,8 @@
 // Profil public du joueur : pseudo choisi, points, victoires / défaites, code ami.
 // Seul ce profil est visible des autres joueurs (pas le nom Google, pas la photo, pas l'e-mail).
-import { ctx, syncClock } from "./context.js?v=48";
-import { $, toast } from "../ui/dom.js?v=48";
-import { START_ELO } from "../game/index.js?v=48";
+import { ctx, syncClock } from "./context.js?v=49";
+import { $, toast } from "../ui/dom.js?v=49";
+import { START_ELO } from "../game/index.js?v=49";
 
 let profile = null, loaded = false, unsub = null, presenceTimer = null;
 const listeners = new Set();

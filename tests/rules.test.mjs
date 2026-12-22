@@ -1,9 +1,10 @@
-// Tests des règles Firestore (émulateur requis) :
-// npm i firebase-tools@13 @firebase/rules-unit-testing firebase && npx firebase emulators:exec --only firestore "node tests/rules.test.mjs"
+// Tests des règles Firestore : npm run test:rules (émulateur, Java nécessaire)
 import { initializeTestEnvironment, assertSucceeds, assertFails } from "@firebase/rules-unit-testing";
 import { readFileSync } from "node:fs";
-import { doc, setDoc, getDoc, updateDoc, deleteDoc, writeBatch, runTransaction, serverTimestamp, Timestamp, collection, query, orderBy, limit, getDocs, where, getCountFromServer } from "firebase/firestore";
-const env = await initializeTestEnvironment({ projectId: "demo-tc", firestore: { rules: readFileSync(new URL("../firestore.rules", import.meta.url), "utf8"), host: "127.0.0.1", port: 8080 } });
+import { doc, setDoc, getDoc, updateDoc, deleteDoc, writeBatch, serverTimestamp, Timestamp, collection, query, orderBy, limit, getDocs, where, getCountFromServer } from "firebase/firestore";
+const rules = readFileSync(new URL("../firestore.rules", import.meta.url), "utf8");
+const conf = { projectId: "demo-tc", firestore: { rules, host: "127.0.0.1", port: 8080 } };
+const env = await initializeTestEnvironment(conf);
 const A = env.authenticatedContext("A").firestore(), B = env.authenticatedContext("B").firestore(), C = env.authenticatedContext("C").firestore();
 const admin = async (fn) => env.withSecurityRulesDisabled((c) => fn(c.firestore()));
 let n = 0; const ok = async (p, m) => { await assertSucceeds(p); n++; }, ko = async (p, m) => { try { await assertFails(p); n++; } catch (e) { console.error("SHOULD FAIL:", m); throw e; } };
@@ -26,39 +27,63 @@ await ko(updateDoc(doc(A, "players", "B"), { name: "Pirate" }), "profil autre");
 await ok(getDocs(query(collection(C, "players"), orderBy("elo", "desc"), limit(50))));
 await ok(getCountFromServer(query(collection(C, "players"), where("elo", ">", 1000))));
 
-// file d'attente
-await ok(setDoc(doc(A, "queue", "A"), { name: "Nouveau", elo: 1000, game: "GAME1", since: 1, at: serverTimestamp() }));
-await ko(setDoc(doc(A, "queue", "A"), { name: "Nouveau", elo: 1400, game: "GAME1", since: 1, at: serverTimestamp() }), "faux elo");
-await ko(setDoc(doc(B, "queue", "A"), { name: "Nouveau", elo: 1000, game: "GAME1", since: 1, at: serverTimestamp() }), "queue autre");
+// file d'attente : tenue par le serveur
+await ko(setDoc(doc(A, "queue", "A"), { elo: 1000, since: 1, at: serverTimestamp() }), "file écrite par un joueur");
+await admin((d) => setDoc(doc(d, "queue", "A"), { elo: 1000, nation: "fr", since: 1, at: serverTimestamp(), game: null }));
+await ok(getDoc(doc(A, "queue", "A")));
+await ko(getDoc(doc(B, "queue", "A")), "recherche d'un autre");
+await ko(getDocs(collection(B, "queue")), "lister la file");
+await ko(deleteDoc(doc(A, "queue", "A")), "effacer la file");
 
-// partie classée
-const base = { players: ["A"], names: { A: "Nouveau" }, status: "waiting", ready: {}, turn: null, winner: null, ranked: true, createdAt: serverTimestamp(), updatedAt: serverTimestamp() };
-await ko(setDoc(doc(A, "games", "GAME1"), { ...base, elo: { A: 1700 } }), "faux elo partie");
-await ok(setDoc(doc(A, "games", "GAME1"), { ...base, elo: { A: 1000 }, seen: { A: serverTimestamp() } }));
-await ko(updateDoc(doc(B, "games", "GAME1"), { players: ["A", "B"], status: "placing", "elo.B": 1300 }), "join faux elo");
-await ok(updateDoc(doc(B, "games", "GAME1"), { players: ["A", "B"], status: "placing", "elo.B": 1000, "seen.B": serverTimestamp(), turnAt: serverTimestamp() }));
-await ko(updateDoc(doc(A, "games", "GAME1"), { "seen.B": serverTimestamp() }), "seen autre");
-await ko(updateDoc(doc(A, "games", "GAME1"), { "seen.A": ago(100) }), "seen passé");
-await ko(updateDoc(doc(A, "games", "GAME1"), { "elo.A": 1500 }), "elo modifié");
-await ko(updateDoc(doc(A, "games", "GAME1"), { ranked: false }), "ranked modifié");
-await ok(updateDoc(doc(A, "games", "GAME1"), { "seen.A": serverTimestamp(), "ready.A": true }));
-await ko(updateDoc(doc(A, "games", "GAME1"), { status: "finished", winner: "A" }), "auto-victoire placement");
-await admin((d) => updateDoc(doc(d, "games", "GAME1"), { status: "playing", turn: "B", turnAt: ago(30), seen: { A: ago(1), B: ago(1) } }));
-await ko(updateDoc(doc(A, "games", "GAME1"), { status: "finished", winner: "A" }), "auto-victoire tôt");
-await admin((d) => updateDoc(doc(d, "games", "GAME1"), { turnAt: ago(50) }));
-await ok(updateDoc(doc(A, "games", "GAME1"), { status: "finished", winner: "A", turn: null, reason: "temps" }));
-await ko(updateDoc(doc(B, "games", "GAME1"), { winner: "B" }), "vainqueur changé");
-await ko(updateDoc(doc(B, "games", "GAME1"), { status: "playing" }), "partie relancée");
-await ok(updateDoc(doc(B, "games", "GAME1"), { rematch: "REV22", rematchBy: "B" }));
+// ---------- Partie arbitrée par le serveur : lecture seule ----------
+const srv = { srv: true, players: ["A", "B"], names: { A: "A", B: "B" }, status: "playing", ready: { A: true, B: true }, turn: "A", winner: null, special: false, weapons: {},
+  ranked: true, elo: { A: 1000, B: 1000 }, createdAt: serverTimestamp(), updatedAt: serverTimestamp(), turnAt: serverTimestamp() };
+await admin(async (d) => {
+  await setDoc(doc(d, "games", "SERV2"), srv);
+  await setDoc(doc(d, "games", "SERV2", "priv", "state"), { fleets: {} });
+  for (const u of ["A", "B"]) await setDoc(doc(d, "games", "SERV2", "boards", u), { ships: [] });
+  await setDoc(doc(d, "games", "SERV2", "shots", "s1"), { by: "A", target: "B", kind: "shot", x: 1, y: 1, group: "g", result: null, sunk: null });
+  await setDoc(doc(d, "games", "SERV3"), { ...srv, players: ["A"], status: "waiting" });
+});
+const G2 = (db) => doc(db, "games", "SERV2");
+for (const [m, e] of Object.entries({ "jouer à la place": { turn: "B" }, "se déclarer vainqueur": { status: "finished", winner: "A", turn: null }, "abandon direct": { status: "finished", winner: "B", turn: null, abandoned: "A" },
+  "armes": { "weapons.A": { jam: 1 } }, "points": { "elo.A": 2000 }, "quitter le serveur": { srv: false }, "nom": { "names.A": "x" }, "revanche": { rematch: "ABCDE", rematchBy: "A" },
+  "réaction + tour": { reaction: { by: "A", t: "x", at: 1 }, turn: "B" }, "date": { updatedAt: serverTimestamp() } })) await ko(updateDoc(G2(A), e), "partie serveur : " + m);
+await ko(deleteDoc(G2(A)), "supprimer une partie serveur");
+await ko(updateDoc(doc(B, "games", "SERV3"), { players: ["A", "B"], status: "placing", "names.B": "B" }), "rejoindre sans le serveur");
+await ko(setDoc(doc(A, "games", "SERV2", "boards", "A"), { ships: [] }), "flotte sans le serveur");
+await ko(getDoc(doc(A, "games", "SERV2", "boards", "B")), "flotte ennemie");
+await ok(getDoc(doc(A, "games", "SERV2", "boards", "A")));
+for (const [n2, db] of [["A", A], ["B", B], ["C", C]]) await ko(getDoc(doc(db, "games", "SERV2", "priv", "state")), "état secret lu par " + n2);
+await ko(getDocs(collection(A, "games", "SERV2", "priv")), "lister l'état secret");
+await ko(setDoc(doc(A, "games", "SERV2", "priv", "state"), {}), "écrire l'état secret");
+await ko(setDoc(doc(A, "games", "SERV2", "shots", "s2"), { by: "A", target: "B", kind: "shot", x: 2, y: 2, group: "g", result: null, sunk: null, createdAt: serverTimestamp() }), "tir sans le serveur");
+await ko(updateDoc(doc(B, "games", "SERV2", "shots", "s1"), { result: "miss", sunk: null }), "résultat écrit par la cible");
+await ok(getDocs(collection(A, "games", "SERV2", "shots")));
+await ok(updateDoc(G2(A), { reaction: { by: "A", t: "👍", at: 1 } }));
+await ko(updateDoc(G2(A), { reaction: { by: "B", t: "👍", at: 1 } }), "réaction au nom de l'autre (serveur)");
+await ko(updateDoc(G2(C), { reaction: { by: "C", t: "👍", at: 1 } }), "réaction d'un inconnu");
+// signes de vie
+const alive = (db, u) => doc(db, "games", "SERV2", "alive", u);
+await ok(setDoc(alive(A, "A"), { at: serverTimestamp() }));
+await ok(getDocs(collection(B, "games", "SERV2", "alive")));
+await ko(setDoc(alive(A, "B"), { at: serverTimestamp() }), "signe de vie d'un autre");
+await ko(setDoc(alive(A, "A"), { at: ago(100) }), "signe de vie à une autre heure");
+await ko(setDoc(alive(C, "C"), { at: serverTimestamp() }), "signe de vie d'un inconnu");
+// fin de partie : la flotte adverse devient visible
+await admin((d) => updateDoc(doc(d, "games", "SERV2"), { status: "finished", winner: "A" }));
+await ok(getDoc(doc(A, "games", "SERV2", "boards", "B")));
+await ko(updateDoc(G2(B), { winner: "B" }), "vainqueur changé (serveur)");
+// points et bilan : écrits par le serveur seulement
+await ko(updateDoc(doc(A, "players", "A"), { elo: 1016, wins: 1, games: 1, lastGame: "SERV2" }), "points écrits par un joueur");
+await ko(setDoc(doc(A, "players", "A", "results", "SERV2"), { state: "won" }), "résultat écrit par un joueur");
 
-// déconnexion
-await admin((d) => setDoc(doc(d, "games", "GAME2"), { ...base, players: ["A", "B"], status: "playing", turn: "A", turnAt: ago(1), elo: { A: 1000, B: 1000 }, seen: { A: ago(1), B: ago(30) } }));
-await ko(updateDoc(doc(A, "games", "GAME2"), { status: "finished", winner: "A" }), "déco trop tôt");
-await admin((d) => updateDoc(doc(d, "games", "GAME2"), { "seen.B": ago(70) }));
-await ok(updateDoc(doc(A, "games", "GAME2"), { status: "finished", winner: "A" }));
-
+// ---------- Parties des anciennes apps (jusqu'à la v48), tolérées pendant la transition ----------
+const base = { players: ["A"], names: { A: "Nouveau" }, status: "waiting", ready: {}, turn: null, winner: null, createdAt: serverTimestamp(), updatedAt: serverTimestamp() };
+await ko(setDoc(doc(A, "games", "RANK2"), { ...base, ranked: true, elo: { A: 1000 } }), "classée sans le serveur");
+await ko(setDoc(doc(A, "games", "RANK2"), { ...base, srv: true }), "fausse partie serveur");
 // partie amicale : pas d'auto-victoire, abandon OK, défenseur OK
-await ok(setDoc(doc(A, "games", "FRND1"), { ...base, ranked: false }));
+await ok(setDoc(doc(A, "games", "FRND1"), base));
 await ok(updateDoc(doc(B, "games", "FRND1"), { players: ["A", "B"], status: "placing" }));
 await ko(updateDoc(doc(A, "games", "FRND1"), { "ready.A": true, status: "playing", turn: "A" }), "lancer sans l'adversaire");
 await ok(updateDoc(doc(B, "games", "FRND1"), { "ready.B": true }));
@@ -69,34 +94,6 @@ await ok(updateDoc(doc(B, "games", "FRND1"), { status: "finished", winner: "A", 
 await admin((d) => setDoc(doc(d, "games", "OLD"), { players: ["A", "B"], status: "playing", turn: "A", ready: { A: true, B: true }, winner: null }));
 await ok(updateDoc(doc(A, "games", "OLD"), { reaction: { by: "A", t: "👍", at: 1 }, updatedAt: serverTimestamp() }));
 await ok(updateDoc(doc(B, "games", "OLD"), { turn: "B", turnAt: serverTimestamp() }));
-
-// points : G1 gagnée par A, A 1000 vs B 1000 -> dépôt -16 puis +32
-const dep = (db, uid, gid, eloDelta) => runTransaction(db, async (tx) => {
-  const p = (await tx.get(doc(db, "players", uid))).data();
-  tx.update(doc(db, "players", uid), { elo: p.elo + eloDelta, games: p.games + 1, losses: p.losses + 1, lastGame: gid });
-  tx.set(doc(db, "players", uid, "results", gid), { state: "pending" });
-});
-const win = (db, uid, gid, d) => runTransaction(db, async (tx) => {
-  const p = (await tx.get(doc(db, "players", uid))).data();
-  tx.update(doc(db, "players", uid), { elo: p.elo + d, wins: p.wins + 1, losses: p.losses - 1, lastGame: gid });
-  tx.update(doc(db, "players", uid, "results", gid), { state: "won" });
-});
-await ko(dep(A, "A", "GAME1", -2), "dépôt trop petit");
-await ok(dep(A, "A", "GAME1", -16));
-await ko(dep(A, "A", "GAME1", -16), "dépôt double");
-await ko(win(A, "A", "GAME1", 40), "gain trop grand");
-await ok(win(A, "A", "GAME1", 32));
-await ko(win(A, "A", "GAME1", 32), "gain double");
-await ok(dep(B, "B", "GAME1", -16));
-await ko(win(B, "B", "GAME1", 32), "perdant gagne");
-await ko(dep(C, "C", "GAME1", -16), "pas joueur");
-await ko(dep(A, "A", "FRND1", -16), "amicale");
-// écarts : B (984) vs A (1016) sur G2 ; elo snapshot 1000/1000 -> 16
-await ok(dep(A, "A", "GAME2", -16));
-await admin((d) => setDoc(doc(d, "games", "GAME3"), { ...base, players: ["A", "C"], status: "playing", turn: "A", elo: { A: 1400, C: 1000 } }));
-await ok(dep(A, "A", "GAME3", -29)); // E = 0.909 -> 29
-await ok(dep(C, "C", "GAME3", -3));
-let pa; await admin(async (d) => { pa = (await getDoc(doc(d, "players", "A"))).data(); }); console.log("A:", pa.elo, pa.wins, pa.losses, pa.games);
 
 // amis
 const fr = (db, o, f) => doc(db, "players", o, "friends", f);
@@ -218,12 +215,7 @@ await ok(b.commit());
 await ko(setDoc(doc(A, "codes", "ZZZZZZ"), { uid: "A" }), "réserver des codes en série");
 await ko(updateDoc(doc(A, "players", "A"), { junk: big }), "profil champ en plus");
 await ko(updateDoc(doc(A, "players", "A"), { name: big }), "pseudo énorme");
-const D = env.authenticatedContext("D").firestore(), q = { name: "Nouveau", elo: pa.elo, game: "GAME1", since: 1, at: serverTimestamp() };
-await ok(setDoc(doc(A, "queue", "A"), q));
-await ko(setDoc(doc(A, "queue", "A"), { ...q, game: big }), "file : partie énorme");
-await ko(setDoc(doc(A, "queue", "A"), { ...q, since: big }), "file : date énorme");
-await ko(setDoc(doc(A, "queue", "A"), { ...q, name: "Un autre" }), "file : faux pseudo");
-await ko(setDoc(doc(D, "queue", "D"), { ...q, elo: 1000 }), "file sans profil");
+const D = env.authenticatedContext("D").firestore();
 await ko(setDoc(fr(A, "A", "C"), { state: "sent", name: "C", at: 1, junk: big }), "ami champ en plus");
 await ko(setDoc(fr(A, "A", "inexistant"), { state: "sent", name: "C", at: 1 }), "demande à un joueur inexistant");
 await ko(setDoc(fr(D, "C", "D"), { state: "received", name: "Spam", at: 1 }), "demande sans profil");
@@ -235,5 +227,15 @@ await ok(updateDoc(fr(C, "A", "C"), { challenge: { game: "FRND1", at: 1 } }));
 await ok(updateDoc(fr(A, "A", "C"), { challenge: null }));
 await ko(setDoc(doc(A, "presence", "A"), { at: serverTimestamp(), junk: 1 }), "présence champ en plus");
 
+// ---------- Après la date limite : les anciennes apps ne peuvent plus rien écrire ----------
 await env.cleanup();
+const closed = rules.replace(/timestamp\.date\(\d+, \d+, \d+\)/, "timestamp.date(2020, 1, 1)");
+if (closed === rules) throw new Error("date limite introuvable dans firestore.rules");
+const env2 = await initializeTestEnvironment({ ...conf, firestore: { ...conf.firestore, rules: closed } });
+const A2 = env2.authenticatedContext("A").firestore();
+await ko(setDoc(doc(A2, "games", "LATE2"), base), "ancienne app après la date limite");
+await ko(updateDoc(doc(A2, "games", "OLD"), { turn: "A", turnAt: serverTimestamp() }), "ancienne partie après la date limite");
+await ko(setDoc(doc(A2, "games", "OLD", "boards", "A"), { ships }), "ancienne flotte après la date limite");
+await ok(getDoc(doc(A2, "games", "OLD")));
+await env2.cleanup();
 console.log("OK", n, "vérifications");

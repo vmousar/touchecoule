@@ -12,11 +12,11 @@ const offline = {
   getRedirectResult: () => Promise.resolve(null),
   signInAnonymously: fail, updateProfile: fail, signInWithPopup: fail, signInWithRedirect: fail, signOut: fail,
   doc: none, collection: none, query: none, where: none, orderBy: none, limit: none, serverTimestamp: none, getCountFromServer: fail,
-  addDoc: fail, setDoc: fail, getDoc: fail, getDocs: fail, runTransaction: fail, deleteDoc: fail, updateDoc: fail,
+  callGame: fail, addDoc: fail, setDoc: fail, getDoc: fail, getDocs: fail, runTransaction: fail, deleteDoc: fail, updateDoc: fail,
   onSnapshot: noop, writeBatch: () => ({ set() {}, update() {}, delete() {}, commit: fail }),
 };
 
 export async function loadFirebase() {
-  try { return { ...(await import("./client.js?v=48")), loaded: true }; }
+  try { return { ...(await import("./client.js?v=49")), loaded: true }; }
   catch { return offline; }
 }

@@ -52,11 +52,12 @@ C'est fini : ouvre l'adresse sur ton téléphone, puis **Ajouter à l'écran d'a
 | `src/audio/` | Bruitages générés avec Web Audio |
 | `src/firebase/` | Configuration et connexion Firebase |
 | `manifest.webmanifest`, `sw.js`, `assets/icons/` | Ce qui rend l'app installable et utilisable hors ligne |
-| `firestore.rules` | Sécurité : chaque flotte n'est lisible que par son propriétaire |
+| `functions/` | Serveur de jeu qui arbitre les parties à deux |
+| `firestore.rules` | Sécurité : qui peut lire et écrire quoi |
 
-Pour que personne ne puisse voir les navires de l'autre, chaque joueur garde sa flotte dans un document que lui seul peut lire. Quand tu tires, c'est l'appareil de ton adversaire qui vérifie la case et écrit « touché » ou « à l'eau ». Ton adversaire doit donc avoir l'app ouverte (même sur l'accueil) pour que tes tirs soient traités.
+Les parties à deux sont arbitrées par un serveur : il garde les deux flottes secrètes, vérifie chaque tir, compte les délais et les points. Un joueur ne peut ni voir les navires de l'autre, ni tricher sur un résultat, et ton adversaire n'a pas besoin d'avoir l'app ouverte pour que ton tir soit traité. La partie contre l'IA, elle, se joue entièrement sur l'appareil.
 
-Tests de la logique : `node tests/game.test.mjs`
+Tests : `npm test`
 
 
 ## Organisation du code

@@ -1,0 +1,31 @@
+# Tests lancés sur chaque pull request, et avant chaque déploiement.
+name: Tests
+on:
+  pull_request:
+  workflow_call:
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            functions/package-lock.json
+      - uses: actions/setup-java@v6 # nécessaire aux émulateurs Firebase
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm run setup
+      - name: Logique du jeu et arbitre
+        run: npm test
+      - name: Règles Firestore
+        run: npm run test:rules
+      - name: Serveur de jeu de bout en bout
+        run: npm run test:server
