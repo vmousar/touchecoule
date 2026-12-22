@@ -18,25 +18,9 @@ Bataille navale **à deux joueurs en ligne**, chacun avec **son propre compte Gm
 
 Flotte : porte-avions (5), croiseur (4), contre-torpilleur (3), sous-marin (3), torpilleur (2). Les navires ne peuvent pas se toucher. Quand tu touches, tu rejoues.
 
-## Mise en ligne (une seule fois, ~10 minutes)
+## Installer l'app
 
-### 1. Créer le projet Firebase (gratuit)
-1. Va sur <https://console.firebase.google.com> → **Ajouter un projet** (Google Analytics inutile).
-2. **Build → Authentication → Commencer → Google** → Activer → Enregistrer.
-3. **Build → Firestore Database → Créer une base de données** → mode production → région `europe-west`.
-4. Onglet **Règles** de Firestore : colle le contenu de [`firestore.rules`](firestore.rules) → **Publier**.
-5. ⚙️ **Paramètres du projet → Vos applications → `</>` (Web)** → donne un nom → copie l'objet `firebaseConfig`
-   dans [`src/firebase/config.js`](src/firebase/config.js) puis commit (ou envoie-la à Claude, qui la mettra en place).
-
-### 2. GitHub Pages
-Déjà actif : le site est publié depuis la branche `gh-pages` à l'adresse <https://vmousar.github.io/touchecoule/>.
-Pour publier une modification, pousse-la sur `main` **et** sur `gh-pages` (`git push origin main main:gh-pages`),
-ou choisis `main` comme source dans **Settings → Pages**.
-
-### 3. Autoriser le domaine dans Firebase
-**Authentication → Paramètres → Domaines autorisés → Ajouter** : `vmousar.github.io`.
-
-C'est fini : ouvre l'adresse sur ton téléphone, puis **Ajouter à l'écran d'accueil** (Chrome : menu ⋮ → *Installer l'application* ; iPhone : Partager → *Sur l'écran d'accueil*).
+Ouvre <https://vmousar.github.io/touchecoule/> sur ton téléphone, puis **Ajouter à l'écran d'accueil** (Chrome : menu ⋮ → *Installer l'application* ; iPhone : Partager → *Sur l'écran d'accueil*).
 
 ## Comment ça marche
 
@@ -48,9 +32,7 @@ C'est fini : ouvre l'adresse sur ton téléphone, puis **Ajouter à l'écran d'a
 | `src/render/` | Dessin des grilles, navires et animations |
 | `src/ui/` | Outils d'interface, réglages, installation |
 | `src/audio/` | Bruitages générés avec Web Audio |
-| `src/firebase/` | Configuration et connexion Firebase |
 | `manifest.webmanifest`, `sw.js`, `assets/icons/` | Ce qui rend l'app installable et utilisable hors ligne |
-| `firestore.rules` | Sécurité : chaque flotte n'est lisible que par son propriétaire |
 
 Pour que personne ne puisse voir les navires de l'autre, chaque joueur garde sa flotte dans un document que lui seul peut lire. Quand tu tires, c'est l'appareil de ton adversaire qui vérifie la case et écrit « touché » ou « à l'eau ». Ton adversaire doit donc avoir l'app ouverte (même sur l'accueil) pour que tes tirs soient traités.
 
