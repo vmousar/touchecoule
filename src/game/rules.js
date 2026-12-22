@@ -65,9 +65,11 @@ export function validateFleet(ships) {
   for (const f of FLEET) {
     const s = ships.find((s) => s.id === f.id);
     if (!s || s.cells.length !== f.size) return false;
-    const xs = s.cells.map((c) => c[0]), ys = s.cells.map((c) => c[1]);
-    const straight = xs.every((v) => v === xs[0]) || ys.every((v) => v === ys[0]);
-    if (!straight || !canPlace(placed, s.cells)) return false;
+    // les cases doivent se suivre, en ligne ou en colonne (ni trou, ni doublon)
+    const [x, y] = s.cells.reduce((a, c) => [Math.min(a[0], c[0]), Math.min(a[1], c[1])]);
+    const mine = new Set(s.cells.map((c) => key(...c)));
+    const whole = [true, false].some((h) => shipCells(x, y, f.size, h).every((c) => mine.has(key(...c))));
+    if (!whole || !canPlace(placed, s.cells)) return false;
     placed.push(s);
   }
   return true;

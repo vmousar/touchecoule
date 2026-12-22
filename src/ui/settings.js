@@ -1,5 +1,5 @@
 // Réglages de l'appareil : son, volume, thème (mémorisés sur le téléphone).
-import { sounds, isMuted, setMuted, getVolume, setVolume, unlock } from "../audio/sounds.js?v=47";
+import { sounds, isMuted, setMuted, getVolume, setVolume, unlock } from "../audio/sounds.js?v=49";
 
 // Réglages du son (dans ☰ et ⚙️) : activer/couper et volume
 function refreshSound() {

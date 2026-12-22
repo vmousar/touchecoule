@@ -1,7 +1,7 @@
 // Silhouettes de navires vues du dessus, dessinées en SVG (aucune image externe).
 // Le navire pointe vers la droite ; il est tourné de 90° quand il est vertical.
 
-import { flagSVG } from "./flags.js?v=47";
+import { flagSVG } from "./flags.js?v=49";
 
 const U = 100; // une case = 100 unités
 // Camouflage par nation : motif posé sur la coque (rien pour les marines à coque unie)

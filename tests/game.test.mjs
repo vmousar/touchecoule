@@ -93,3 +93,11 @@ console.log("OK IA");
   assert.ok(!G.turnAfter({ turns: { a: 4 } }, "a", "b", { anyHit: true }).turns, "touché : même tour");
   console.log("OK rechargement");
 }
+
+// Classement
+assert.equal(G.lossPoints(1000, 1000), 16);
+assert.equal(G.gainPoints(1000, 1000), 16);
+assert.equal(G.lossPoints(1400, 1000), 29);
+assert.equal(G.gainPoints(1000, 1400), 29);
+assert.ok(G.matchWindow(0) < G.matchWindow(60));
+console.log("classement OK");

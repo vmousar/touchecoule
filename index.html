@@ -15,21 +15,22 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Russo+One&display=swap">
-  <link rel="stylesheet" href="styles/base.css?v=47">
-  <link rel="stylesheet" href="styles/effects.css?v=47">
-  <link rel="stylesheet" href="styles/layout.css?v=47">
-  <link rel="stylesheet" href="styles/special-mode.css?v=47">
-  <link rel="stylesheet" href="styles/end-screen.css?v=47">
-  <link rel="stylesheet" href="styles/theme-light.css?v=47">
-  <link rel="stylesheet" href="styles/themes.css?v=47">
-  <link rel="stylesheet" href="styles/graphics.css?v=47">
-  <link rel="stylesheet" href="styles/placement.css?v=47">
-  <link rel="stylesheet" href="styles/reactions.css?v=47">
-  <link rel="stylesheet" href="styles/responsive.css?v=47">
-  <link rel="stylesheet" href="styles/ambience-themes.css?v=47">
-  <link rel="stylesheet" href="styles/splash.css?v=47">
-  <link rel="stylesheet" href="styles/connection.css?v=47">
-  <script type="module" src="src/main.js?v=47"></script>
+  <link rel="stylesheet" href="styles/base.css?v=49">
+  <link rel="stylesheet" href="styles/effects.css?v=49">
+  <link rel="stylesheet" href="styles/layout.css?v=49">
+  <link rel="stylesheet" href="styles/special-mode.css?v=49">
+  <link rel="stylesheet" href="styles/end-screen.css?v=49">
+  <link rel="stylesheet" href="styles/theme-light.css?v=49">
+  <link rel="stylesheet" href="styles/themes.css?v=49">
+  <link rel="stylesheet" href="styles/graphics.css?v=49">
+  <link rel="stylesheet" href="styles/placement.css?v=49">
+  <link rel="stylesheet" href="styles/reactions.css?v=49">
+  <link rel="stylesheet" href="styles/responsive.css?v=49">
+  <link rel="stylesheet" href="styles/ambience-themes.css?v=49">
+  <link rel="stylesheet" href="styles/splash.css?v=49">
+  <link rel="stylesheet" href="styles/connection.css?v=49">
+  <link rel="stylesheet" href="styles/online.css?v=49">
+  <script type="module" src="src/main.js?v=49"></script>
 </head>
 <body>
   <div id="splash" aria-hidden="true">
@@ -47,10 +48,12 @@
     </div>
     <div class="topbar-actions">
       <button id="conn-dot" class="conn-dot" hidden data-state="online" aria-label="Connexion"><span></span></button>
+      <button id="btn-league" class="icon-btn" hidden title="Classement et amis" aria-label="Classement et amis"><i data-i="trophy"></i><span id="league-dot" class="nav-badge" hidden></span></button>
       <button id="btn-install" class="icon-btn" hidden title="Installer l'application" aria-label="Installer"><i data-i="download"></i></button>
       <img id="me-photo" class="avatar" alt="" hidden>
     </div>
   </header>
+  <div id="conn-banner" class="conn-banner" role="status" aria-live="polite" hidden></div>
 
   <main>
     <!-- Configuration manquante -->
@@ -101,6 +104,17 @@
         <button id="btn-logout2" class="link-btn">Déconnexion</button>
       </div>
 
+      <!-- En ligne : partie classée, classement, amis -->
+      <div class="card hero online-card">
+        <h2><i data-i="zap"></i> En ligne</h2>
+        <button id="btn-ranked" class="ranked-btn"><span class="ico"><i data-i="zap"></i></span><span><b>Partie classée</b><small id="ranked-sub">un adversaire de ton niveau, en direct</small></span></button>
+        <div class="online-links">
+          <button id="btn-board" class="btn"><i data-i="trophy"></i> Classement</button>
+          <button id="btn-friends" class="btn"><i data-i="users"></i> Amis <span id="friends-dot" class="nav-badge inline" hidden></span></button>
+        </div>
+        <p class="muted small">Connexion obligatoire · 40 s par tir · plus de signe de vie pendant 60 s = défaite</p>
+      </div>
+
       <!-- Nouvelle partie -->
       <div class="card hero">
         <h2><i data-i="plus"></i> Nouvelle partie</h2>
@@ -130,6 +144,44 @@
       </div>
     </section>
 
+    <!-- Classement et amis -->
+    <section id="screen-league" class="screen" hidden>
+      <div class="card league-me">
+        <div class="lm-top">
+          <div><h2 id="lg-name">…</h2><p id="lg-stats" class="muted small"></p></div>
+          <div class="lm-elo"><b id="lg-elo">1000</b><small>points</small></div>
+        </div>
+        <div class="lm-row">
+          <span>Rang <b id="lg-rank">–</b></span>
+          <span>Code ami <b id="lg-code" class="code"></b> <button id="lg-share" class="link-btn"><i data-i="share"></i></button></span>
+          <button id="lg-rename" class="link-btn">Changer de pseudo</button>
+        </div>
+        <button id="lg-play" class="btn primary wide"><i data-i="zap"></i> Partie classée</button>
+      </div>
+      <div class="tabs">
+        <button class="tab on" data-tab="classement"><i data-i="trophy"></i> Classement</button>
+        <button class="tab" data-tab="amis"><i data-i="users"></i> Amis <span id="lg-badge" class="nav-badge inline" hidden></span></button>
+      </div>
+      <div id="tab-classement" class="card">
+        <div class="seg"><button data-scope="world" class="on">Mondial</button><button data-scope="friends">Entre amis</button></div>
+        <ol id="lg-list" class="lg-list"></ol>
+        <p class="muted small">Victoire contre plus fort = plus de points. Abandon, temps dépassé ou déconnexion = défaite.</p>
+      </div>
+      <div id="tab-amis" class="card" hidden>
+        <form id="fr-add" class="join">
+          <input id="fr-input" placeholder="Code ami (6 caractères) ou pseudo exact" autocomplete="off" required>
+          <button class="btn">Ajouter</button>
+        </form>
+        <div id="fr-found"></div>
+        <h3 id="fr-req-h" hidden>Demandes reçues</h3>
+        <ul id="fr-req" class="game-list fr-list"></ul>
+        <h3>Mes amis</h3>
+        <ul id="fr-list" class="game-list fr-list"></ul>
+        <h3 id="fr-sent-h" hidden>Demandes envoyées</h3>
+        <ul id="fr-sent" class="game-list fr-list"></ul>
+      </div>
+    </section>
+
     <!-- Partie -->
     <section id="screen-game" class="screen" hidden>
       <div class="hud">
@@ -137,6 +189,7 @@
         <div class="hud-mid">
           <div class="versus"><span id="vs-me"></span><b>VS</b><span id="vs-opp">…</span><span id="hud-special" class="hud-special" hidden title="Mode spécial"><i data-i="zap"></i></span></div>
           <p id="status" class="status">Chargement…</p>
+          <p id="rk-clock" class="rk-clock" hidden></p>
           <button id="btn-invite" class="btn primary small" hidden><i data-i="send"></i> Inviter mon adversaire</button>
           <button id="btn-replay" class="btn primary small" hidden><i data-i="replay"></i> Rejouer</button>
         </div>
@@ -158,6 +211,7 @@
       </div>
 
 
+      <p id="rk-gone" class="rk-gone" role="status" aria-live="polite" hidden></p>
       <div id="placement" class="card" hidden>
         <div id="wait-code-box" class="wait-code" hidden>
           <span>Code de la partie à donner à ton adversaire</span>
@@ -277,12 +331,43 @@
 
     <section class="drawer-sec drawer-actions">
       <button id="menu-home" class="btn"><i data-i="home"></i> Accueil</button>
+      <button id="menu-ranked" class="btn"><i data-i="zap"></i> Partie classée en ligne</button>
+      <button id="menu-league" class="btn"><i data-i="trophy"></i> Classement et amis</button>
       <button id="menu-quick" class="btn"><i data-i="bot"></i> Partie rapide contre l'IA</button>
       <button id="menu-new" class="btn"><i data-i="users"></i> Nouvelle partie à deux</button>
       <button id="menu-login" class="btn primary"><span class="g">G</span> Se connecter pour jouer à deux</button>
       <button id="btn-logout" class="btn"><i data-i="logout"></i> Déconnexion</button>
     </section>
   </aside>
+  <!-- Recherche d'adversaire -->
+  <div id="mm-overlay" class="mm-overlay" hidden>
+    <div class="mm-card">
+      <div class="mm-radar"><span class="sweep"></span><i data-i="target"></i></div>
+      <h2>Recherche d'un adversaire…</h2>
+      <p id="mm-sub" class="muted"></p>
+      <p id="mm-time" class="mm-time">0:00</p>
+      <div id="mm-ai" class="mm-ai" hidden>
+        <p>Personne de ton niveau pour l'instant.</p>
+        <button id="mm-play-ai" class="btn primary"><i data-i="bot"></i> Jouer contre l'IA</button>
+        <button id="mm-keep" class="btn">Continuer à chercher</button>
+      </div>
+      <button id="mm-cancel" class="btn ghost">Annuler</button>
+    </div>
+  </div>
+  <!-- Pseudo public -->
+  <div id="profile-dialog" class="mm-overlay" hidden>
+    <form id="profile-form" class="mm-card">
+      <h2><i data-i="users"></i> Pseudo public</h2>
+      <p id="profile-why" class="muted"></p>
+      <input id="profile-name" maxlength="20" placeholder="Ton pseudo" autocomplete="nickname" required>
+      <p class="muted small">Visible par tous : ce pseudo, tes points et ton bilan de victoires. Ton nom Google, ta photo et ton e-mail restent privés.</p>
+      <div class="end-actions">
+        <button id="profile-ok" class="btn primary">C'est parti</button>
+        <button id="profile-cancel" type="button" class="btn">Annuler</button>
+      </div>
+    </form>
+  </div>
+
   <!-- Fin de partie -->
   <div id="end-overlay" class="end-overlay" hidden>
     <div class="end-fx" id="end-fx"></div>
@@ -290,6 +375,7 @@
       <div id="end-emoji" class="end-emoji"><i data-i="trophy"></i></div>
       <h2 id="end-title">Victoire !</h2>
       <p id="end-sub" class="muted"></p>
+      <p id="end-points" class="end-points" hidden></p>
       <p id="end-offer" class="end-offer" hidden></p>
       <div id="end-stats" class="end-stats"></div>
       <div class="end-actions">

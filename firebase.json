@@ -1,10 +1,26 @@
 {
+  "firestore": { "rules": "firestore.rules" },
+  "functions": [
+    {
+      "source": "functions",
+      "codebase": "default",
+      "runtime": "nodejs24",
+      "ignore": ["node_modules", "test", "scripts", "*.md", "**/.*", "*.log"],
+      "predeploy": ["node functions/scripts/sync-game.mjs"]
+    }
+  ],
+  "emulators": {
+    "auth": { "port": 9099 },
+    "firestore": { "port": 8080 },
+    "functions": { "port": 5001 },
+    "ui": { "enabled": false },
+    "singleProjectMode": true
+  },
   "hosting": {
     "public": ".",
-    "ignore": ["firebase.json", "firestore.rules", "README.md", "tests/**", "**/.*", "**/node_modules/**"],
+    "ignore": ["firebase.json", "firestore.rules", "README.md", "docs/**", "functions/**", "scripts/**", "tests/**", "**/.*", "**/node_modules/**"],
     "headers": [
       { "source": "sw.js", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] }
     ]
-  },
-  "firestore": { "rules": "firestore.rules" }
+  }
 }
