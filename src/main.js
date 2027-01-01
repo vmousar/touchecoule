@@ -913,6 +913,7 @@ function resolveIncoming(gameId, myFleet, shots, resolving, retry) {
     }).then(() => resolveFails.delete(gid)).catch((e) => {
       console.error(e);
       const n = (resolveFails.get(gid) || 0) + 1; resolveFails.set(gid, n);
+      if (n === 1 && e.code === "permission-denied") toast("Impossible de répondre au tir adverse : Firebase refuse l'écriture (règles Firestore à republier).", 7000);
       setTimeout(() => { resolving.delete(gid); retry(); }, Math.min(60000, 2000 * 2 ** n));
     });
   }
@@ -927,7 +928,7 @@ function shotWaitText() {
   const s = shots.find((s) => s.by === me.uid && s.result == null);
   if (sending || !s) return "Ton tir est en train de partir…";
   const where = s.kind === "line" ? `ligne ${s.y + 1}` : s.kind === "col" ? `colonne ${G.LETTERS[s.x]}` : G.label(s.x, s.y);
-  return `Tir bien envoyé (${where}). ${oppName()} doit ouvrir l'appli pour que le résultat arrive.`;
+  return `Tir bien envoyé (${where}). On attend la réponse de ${oppName()} : son appli doit être ouverte.`;
 }
 function updateShotWait() {
   clearTimeout(waitTimer);
