@@ -17,6 +17,6 @@ const offline = {
 };
 
 export async function loadFirebase() {
-  try { return { ...(await import("./client.js?v=47")), loaded: true }; }
+  try { return { ...(await import("./client.js?v=48")), loaded: true }; }
   catch { return offline; }
 }

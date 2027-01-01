@@ -121,7 +121,7 @@ html.light .weapon .w-uses { color: #a87400; }
 #aim-fire { min-width: 84px; }
 
 /* Armes de l'ennemi */
-.fab-enemy { left: max(24px, calc(50vw - 354px)); bottom: calc(92px + env(safe-area-inset-bottom)); width: 50px; height: 50px; background: radial-gradient(circle at 35% 30%, #ff8a73, #c0392b); border-color: #ffd2c8; box-shadow: 0 6px 18px #14293e55; }
+.fab-enemy { left: max(92px, calc(50vw - 286px)); bottom: calc(24px + env(safe-area-inset-bottom)); width: 50px; height: 50px; background: radial-gradient(circle at 35% 30%, #ff8a73, #c0392b); border-color: #ffd2c8; box-shadow: 0 6px 18px #14293e55; }
 .fab-enemy .ic { width: 24px; height: 24px; }
 .enemy-panel { bottom: calc(150px + env(safe-area-inset-bottom)); border-color: #e8a090; }
 .enemy-panel h3 { color: #c0392b; }

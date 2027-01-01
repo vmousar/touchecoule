@@ -1,21 +1,21 @@
 // Contrôleur de l'application : connexion, accueil, parties à deux (Firestore), partie contre l'IA,
 // mise en place de la flotte, armes spéciales. Il relie la logique (game/), le rendu (render/),
 // le son (audio/) et les données (firebase/).
-import { loadFirebase } from "./firebase/load.js?v=47";
-import * as G from "./game/index.js?v=47";
-import { sounds, unlock } from "./audio/sounds.js?v=47";
-import { NATIONS, nation, shipInfo } from "./data/nations.js?v=47";
-import { shipSVG } from "./render/ships.js?v=47";
-import { icon, hydrateIcons } from "./ui/icons.js?v=47";
-import { $, show, toast } from "./ui/dom.js?v=47";
-import "./ui/pwa.js?v=47";
-import "./ui/settings.js?v=47";
-import { grid, drawShips, drawSonar, miniGrid, sinkingAt, SINK_MS } from "./render/board.js?v=47";
-import { shotPopup, impact, torpedo, lineTorpedo, sonarPing, reduceMotion } from "./render/effects.js?v=47";
-import { hideSplash } from "./ui/splash.js?v=47";
-import { MEDAL } from "./render/medal.js?v=47";
-import { initConnection, report as reportConn, setConnVisible, setDuo, isOffline } from "./ui/connection.js?v=47";
-import { initReactions, setReactionsAvailable, showReaction } from "./ui/reactions.js?v=47";
+import { loadFirebase } from "./firebase/load.js?v=48";
+import * as G from "./game/index.js?v=48";
+import { sounds, unlock } from "./audio/sounds.js?v=48";
+import { NATIONS, nation, shipInfo } from "./data/nations.js?v=48";
+import { shipSVG } from "./render/ships.js?v=48";
+import { icon, hydrateIcons } from "./ui/icons.js?v=48";
+import { $, show, toast } from "./ui/dom.js?v=48";
+import "./ui/pwa.js?v=48";
+import "./ui/settings.js?v=48";
+import { grid, drawShips, drawSonar, miniGrid, sinkingAt, SINK_MS } from "./render/board.js?v=48";
+import { shotPopup, impact, torpedo, lineTorpedo, sonarPing, reduceMotion } from "./render/effects.js?v=48";
+import { hideSplash } from "./ui/splash.js?v=48";
+import { MEDAL } from "./render/medal.js?v=48";
+import { initConnection, report as reportConn, setConnVisible, setDuo, isOffline } from "./ui/connection.js?v=48";
+import { initReactions, setReactionsAvailable, showReaction } from "./ui/reactions.js?v=48";
 const FB = await loadFirebase();
 const {
   auth, db, provider, firebaseReady,
@@ -212,20 +212,25 @@ function syncBackground() {
       b.fleet = G.decodeFleet(snap.data().ships);
       b.unsub = onSnapshot(query(collection(db, "games", id, "shots"), orderBy("createdAt")), (qs) => {
         b.shots = qs.docs.map((d) => ({ id: d.id, ...d.data() }));
-        if (bg.get(id) === b && id !== gameId) resolveIncoming(id, b.fleet, b.shots, b.resolving);
+        resolveBackground(id, b);
       });
-    }).catch(() => {});
+    }).catch(() => { setTimeout(() => { if (bg.get(id) === b) { bg.delete(id); syncBackground(); } }, 5000); });
   }
+}
+function resolveBackground(id, b) {
+  if (bg.get(id) === b && id !== gameId && b.fleet) resolveIncoming(id, b.fleet, b.shots, b.resolving, () => resolveBackground(id, b));
 }
 /** Connexion revenue : on relance ce qui a pu échouer pendant la coupure. */
 function onReconnect() {
   if (!me || me.guest) return;
   for (const [id, b] of bg) if (!b.unsub) bg.delete(id); // chargement de flotte raté hors ligne : on réessaie
-  for (const [id, b] of bg) { b.resolving.clear(); if (b.fleet) resolveIncoming(id, b.fleet, b.shots, b.resolving); }
+  for (const [id, b] of bg) { b.resolving.clear(); resolveBackground(id, b); }
   syncBackground();
   if (gameId && !solo) { resolving.clear(); resolvePending(); }
 }
 initConnection(onReconnect);
+// Retour dans l'appli (téléphone déverrouillé, onglet rouvert) : on répond tout de suite aux tirs en attente
+document.addEventListener("visibilitychange", () => { if (!document.hidden) onReconnect(); });
 
 function notifyTurns() {
   syncBackground();
@@ -494,6 +499,7 @@ function leaveGame() {
   hideEnd?.();
   unsubGame?.(); unsubShots?.(); unsubGame = unsubShots = null;
   setDuo(false);
+  clearTimeout(waitTimer); $("shot-wait").hidden = true;
   document.body.classList.remove("placing");
   setTimeout(() => { if (me && !me.guest) notifyTurns(); });
   clearTimeout(cpuTimer); solo = null;
@@ -621,6 +627,7 @@ function onGame(g) {
   keepAwake(g.status === "playing");
 
   renderAll();
+  updateShotWait();
   resolvePending();
 }
 
@@ -670,6 +677,7 @@ function onShots(snap) {
   if (firstShotsLoad) shots.filter((s) => s.result).forEach(addLog);
   firstShotsLoad = false;
   renderAll();
+  updateShotWait();
   resolvePending();
 }
 
@@ -858,11 +866,25 @@ function fleetStatus(el, sunkIds, owner) {
 // Le défenseur calcule lui-même le résultat des tirs reçus (sa flotte reste secrète).
 function resolvePending() {
   if (solo) return;
-  if (!game || game.status !== "playing" || !myFleet) return;
-  resolveIncoming(gameId, myFleet, shots, resolving);
+  if (!game || game.status !== "playing") return;
+  if (!myFleet) { reloadMyFleet(); return; }
+  resolveIncoming(gameId, myFleet, shots, resolving, resolvePending);
+}
+/** Ma flotte n'a pas pu être lue à l'ouverture (réseau) : sans elle, l'adversaire resterait bloqué. On réessaie. */
+let fleetLoading = false;
+async function reloadMyFleet() {
+  if (fleetLoading) return;
+  fleetLoading = true;
+  const id = gameId;
+  const b = await getDoc(doc(db, "games", id, "boards", me.uid)).catch(() => null);
+  fleetLoading = false;
+  if (gameId !== id) { resolvePending(); return; }
+  if (b?.exists()) { myFleet = G.decodeFleet(b.data().ships); renderAll(); resolvePending(); }
+  else setTimeout(() => { if (gameId === id) resolvePending(); }, 5000);
 }
 /** Résout les tirs reçus dans une partie (ouverte ou en arrière-plan). */
-function resolveIncoming(gameId, myFleet, shots, resolving) {
+const resolveFails = new Map(); // groupe de tirs → nombre d'échecs (on espace les nouveaux essais)
+function resolveIncoming(gameId, myFleet, shots, resolving, retry) {
   const incoming = shots.filter((s) => s.target === me.uid);
   const groups = new Map();
   for (const s of incoming) if (s.result == null) { const g = s.group || s.id; if (!groups.has(g)) groups.set(g, []); groups.get(g).push(s); }
@@ -888,15 +910,55 @@ function resolveIncoming(gameId, myFleet, shots, resolving) {
       });
       const sonarOnly = list.every((s) => s.kind === "sonar");
       tx.update(gRef, { ...G.turnAfter(gsnap.data(), list[0].by, me.uid, { ...r, sonarOnly }), updatedAt: serverTimestamp() });
-    }).catch((e) => { resolving.delete(gid); console.error(e); });
+    }).then(() => resolveFails.delete(gid)).catch((e) => {
+      console.error(e);
+      const n = (resolveFails.get(gid) || 0) + 1; resolveFails.set(gid, n);
+      if (n === 1 && e.code === "permission-denied") toast("Impossible de répondre au tir adverse : Firebase refuse l'écriture (règles Firestore à republier).", 7000);
+      setTimeout(() => { resolving.delete(gid); retry(); }, Math.min(60000, 2000 * 2 ** n));
+    });
   }
 }
 
 const myPendingShot = () => shots.some((s) => s.by === me.uid && s.result == null);
+// ---------- Tir en attente : c'est l'appli de l'adversaire qui donne le résultat ----------
+const SHOT_WAIT = 5000; // au-delà, on explique pourquoi rien ne se passe
+let sending = false, waitTimer = null;
+const oppName = () => firstName(game?.names?.[opponent()]);
+function shotWaitText() {
+  const s = shots.find((s) => s.by === me.uid && s.result == null);
+  if (sending || !s) return "Ton tir est en train de partir…";
+  const where = s.kind === "line" ? `ligne ${s.y + 1}` : s.kind === "col" ? `colonne ${G.LETTERS[s.x]}` : G.label(s.x, s.y);
+  return `Tir bien envoyé (${where}). On attend la réponse de ${oppName()} : son appli doit être ouverte.`;
+}
+function updateShotWait() {
+  clearTimeout(waitTimer);
+  const s = !solo && game?.status === "playing" && game.turn === me.uid && shots.find((s) => s.by === me.uid && s.result == null);
+  const box = $("shot-wait");
+  if (!s) {
+    box.hidden = true;
+    if (!solo && game?.status === "playing" && game.turn === me.uid) { $("status").textContent = "🎯 À toi de tirer !"; $("status").classList.add("myturn"); }
+    return;
+  }
+  $("status").textContent = "⏳ Tir envoyé…"; $("status").classList.remove("myturn");
+  const left = SHOT_WAIT - (Date.now() - (s.createdAt?.toMillis?.() ?? Date.now()));
+  box.hidden = left > 0;
+  $("shot-wait-text").textContent = shotWaitText();
+  $("btn-nudge").textContent = `Prévenir ${oppName()}`;
+  if (left > 0) waitTimer = setTimeout(updateShotWait, Math.min(left, SHOT_WAIT) + 50);
+}
+$("btn-nudge").onclick = async () => {
+  const url = `${location.origin}${location.pathname}?partie=${gameId}`;
+  const text = "J'ai tiré ! Ouvre Touché Coulé pour voir où c'est tombé :";
+  if (navigator.share) { try { await navigator.share({ title: "Touché Coulé", text, url }); } catch {} }
+  else { await navigator.clipboard.writeText(`${text} ${url}`); toast("Lien copié : envoie-le à ton adversaire."); }
+};
 const canFire = () => game?.status === "playing" && game.turn === me.uid && !myPendingShot();
 
 async function fire(x, y) {
-  if (!canFire()) { if (game?.status === "playing") toast("Ce n'est pas ton tour"); return; }
+  if (!canFire()) {
+    if (game?.status === "playing") toast(!solo && game.turn === me.uid && myPendingShot() ? shotWaitText() : "Ce n'est pas ton tour", 3500);
+    return;
+  }
   const done = G.cellMarks(shots.filter((s) => s.by === me.uid));
   let group, wid = armed;
   if (armed === "salvo") {
@@ -920,8 +982,10 @@ async function fire(x, y) {
       by: me.uid, target: opponent(), kind: g.kind, x: g.x, y: g.y, group: gid, result: null, sunk: null, createdAt: serverTimestamp(),
     });
     if (patch) batch.update(doc(db, "games", gameId), { ...dotted(patch), updatedAt: serverTimestamp() });
+    sending = true;
     await batch.commit();
   } catch (e) { toast("Tir refusé : " + e.code); }
+  finally { sending = false; updateShotWait(); }
 }
 
 /** Animations de départ : torpilles, torpille qui file le long d'une ligne, ou onde sonar. */
