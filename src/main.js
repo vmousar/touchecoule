@@ -1,21 +1,21 @@
 // Contrôleur de l'application : connexion, accueil, parties à deux (Firestore), partie contre l'IA,
 // mise en place de la flotte, armes spéciales. Il relie la logique (game/), le rendu (render/),
 // le son (audio/) et les données (firebase/).
-import { loadFirebase } from "./firebase/load.js?v=48";
-import * as G from "./game/index.js?v=48";
-import { sounds, unlock } from "./audio/sounds.js?v=48";
-import { NATIONS, nation, shipInfo } from "./data/nations.js?v=48";
-import { shipSVG } from "./render/ships.js?v=48";
-import { icon, hydrateIcons } from "./ui/icons.js?v=48";
-import { $, show, toast } from "./ui/dom.js?v=48";
-import "./ui/pwa.js?v=48";
-import "./ui/settings.js?v=48";
-import { grid, drawShips, drawSonar, miniGrid, sinkingAt, SINK_MS } from "./render/board.js?v=48";
-import { shotPopup, impact, torpedo, lineTorpedo, sonarPing, reduceMotion } from "./render/effects.js?v=48";
-import { hideSplash } from "./ui/splash.js?v=48";
-import { MEDAL } from "./render/medal.js?v=48";
-import { initConnection, report as reportConn, setConnVisible, setDuo, isOffline } from "./ui/connection.js?v=48";
-import { initReactions, setReactionsAvailable, showReaction } from "./ui/reactions.js?v=48";
+import { loadFirebase } from "./firebase/load.js?v=49";
+import * as G from "./game/index.js?v=49";
+import { sounds, unlock } from "./audio/sounds.js?v=49";
+import { NATIONS, nation, shipInfo } from "./data/nations.js?v=49";
+import { shipSVG } from "./render/ships.js?v=49";
+import { icon, hydrateIcons } from "./ui/icons.js?v=49";
+import { $, show, toast } from "./ui/dom.js?v=49";
+import "./ui/pwa.js?v=49";
+import "./ui/settings.js?v=49";
+import { grid, drawShips, drawSonar, miniGrid, sinkingAt, SINK_MS } from "./render/board.js?v=49";
+import { shotPopup, impact, torpedo, lineTorpedo, sonarPing, reduceMotion } from "./render/effects.js?v=49";
+import { hideSplash } from "./ui/splash.js?v=49";
+import { MEDAL } from "./render/medal.js?v=49";
+import { initConnection, report as reportConn, setConnVisible, setDuo, isOffline } from "./ui/connection.js?v=49";
+import { initReactions, setReactionsAvailable, showReaction } from "./ui/reactions.js?v=49";
 const FB = await loadFirebase();
 const {
   auth, db, provider, firebaseReady,
@@ -218,7 +218,7 @@ function syncBackground() {
   }
 }
 function resolveBackground(id, b) {
-  if (bg.get(id) === b && id !== gameId && b.fleet) resolveIncoming(id, b.fleet, b.shots, b.resolving, () => resolveBackground(id, b));
+  if (bg.get(id) === b && id !== gameId && b.fleet) resolveIncoming(id, null, b.fleet, b.shots, b.resolving, () => resolveBackground(id, b));
 }
 /** Connexion revenue : on relance ce qui a pu échouer pendant la coupure. */
 function onReconnect() {
@@ -868,7 +868,7 @@ function resolvePending() {
   if (solo) return;
   if (!game || game.status !== "playing") return;
   if (!myFleet) { reloadMyFleet(); return; }
-  resolveIncoming(gameId, myFleet, shots, resolving, resolvePending);
+  resolveIncoming(gameId, game, myFleet, shots, resolving, resolvePending);
 }
 /** Ma flotte n'a pas pu être lue à l'ouverture (réseau) : sans elle, l'adversaire resterait bloqué. On réessaie. */
 let fleetLoading = false;
@@ -882,9 +882,9 @@ async function reloadMyFleet() {
   if (b?.exists()) { myFleet = G.decodeFleet(b.data().ships); renderAll(); resolvePending(); }
   else setTimeout(() => { if (gameId === id) resolvePending(); }, 5000);
 }
-/** Résout les tirs reçus dans une partie (ouverte ou en arrière-plan). */
+/** Résout les tirs reçus dans une partie (ouverte ou en arrière-plan). `current` : la partie telle qu'affichée, null en arrière-plan. */
 const resolveFails = new Map(); // groupe de tirs → nombre d'échecs (on espace les nouveaux essais)
-function resolveIncoming(gameId, myFleet, shots, resolving, retry) {
+function resolveIncoming(gameId, current, myFleet, shots, resolving, retry) {
   const incoming = shots.filter((s) => s.target === me.uid);
   const groups = new Map();
   for (const s of incoming) if (s.result == null) { const g = s.group || s.id; if (!groups.has(g)) groups.set(g, []); groups.get(g).push(s); }
@@ -894,23 +894,32 @@ function resolveIncoming(gameId, myFleet, shots, resolving, retry) {
     const prior = new Set([...G.cellMarks(incoming.filter((o) => o.result != null)).keys()]);
     const r = G.resolveGroup(myFleet, prior, list);
     const gRef = doc(db, "games", gameId);
-    runTransaction(db, async (tx) => {
-      const gsnap = await tx.get(gRef);
-      const refs = list.map((s) => doc(db, "games", gameId, "shots", s.id));
-      const curs = [];
-      for (const ref of refs) curs.push(await tx.get(ref));
-      if (curs.some((c) => c.data().result != null)) return;
+    const refs = list.map((s) => doc(db, "games", gameId, "shots", s.id));
+    const sonarOnly = list.every((s) => s.kind === "sonar");
+    // Écrit le résultat et passe la main ; `w` est un lot ou une transaction, `g` la partie.
+    const write = (w, g) => {
       list.forEach((s, i) => {
         const res = r.results[i];
         const upd = { result: res.result, sunk: res.ship ? { id: res.ship.id, cells: G.encodeFleet([res.ship])[0].cells } : null };
         if (s.kind === "line") upd.x = res.x;
         if (s.kind === "col") upd.y = res.y;
         if (s.kind === "sonar") upd.count = res.count;
-        tx.update(refs[i], upd);
+        w.update(refs[i], upd);
       });
-      const sonarOnly = list.every((s) => s.kind === "sonar");
-      tx.update(gRef, { ...G.turnAfter(gsnap.data(), list[0].by, me.uid, { ...r, sonarOnly }), updatedAt: serverTimestamp() });
-    }).then(() => resolveFails.delete(gid)).catch((e) => {
+      w.update(gRef, { ...G.turnAfter(g, list[0].by, me.uid, { ...r, sonarOnly }), updatedAt: serverTimestamp() });
+    };
+    // Chemin sûr : relit tout sur le serveur avant d'écrire (3 allers-retours).
+    const careful = () => runTransaction(db, async (tx) => {
+      const gsnap = await tx.get(gRef);
+      const curs = await Promise.all(refs.map((ref) => tx.get(ref)));
+      if (curs.some((c) => c.data().result != null)) return;
+      write(tx, gsnap.data());
+    });
+    // Chemin rapide : la partie est déjà à jour ici, un seul aller-retour suffit. Les règles refusent
+    // d'écraser un résultat existant : en cas de refus (autre appareil déjà passé), on reprend le chemin sûr.
+    const fast = () => { const b = writeBatch(db); write(b, current); return b.commit(); };
+    const canFast = current?.status === "playing" && current.turn === list[0].by && !resolveFails.has(gid);
+    (canFast ? fast().catch(careful) : careful()).then(() => resolveFails.delete(gid)).catch((e) => {
       console.error(e);
       const n = (resolveFails.get(gid) || 0) + 1; resolveFails.set(gid, n);
       if (n === 1 && e.code === "permission-denied") toast("Impossible de répondre au tir adverse : Firebase refuse l'écriture (règles Firestore à republier).", 7000);

@@ -1,8 +1,8 @@
 // Dessin des grilles : cases, navires (SVG), zones sonar et trajets de torpille, miniatures.
-import * as G from "../game/index.js?v=48";
-import { $ } from "../ui/dom.js?v=48";
-import { shipSVG } from "./ships.js?v=48";
-import { nation, shipInfo } from "../data/nations.js?v=48";
+import * as G from "../game/index.js?v=49";
+import { $ } from "../ui/dom.js?v=49";
+import { shipSVG } from "./ships.js?v=49";
+import { nation, shipInfo } from "../data/nations.js?v=49";
 
 export function grid(el, cellFn) {
   el.innerHTML = "";
